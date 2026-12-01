@@ -1,0 +1,198 @@
+const BASE_URL =
+  (import.meta.env.VITE_API_URL as string | undefined) ??
+  'http://localhost:5003/api'
+
+export const getToken = () => localStorage.getItem('ms_token')
+export const setToken = (token: string | null) => {
+  if (token) localStorage.setItem('ms_token', token)
+  else localStorage.removeItem('ms_token')
+}
+
+async function request<T>(path: string, options?: RequestInit): Promise<T> {
+  const token = getToken()
+  const res = await fetch(`${BASE_URL}${path}`, {
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    ...options,
+  })
+  if (res.status === 204) return undefined as T
+  const body = await res.json().catch(() => null)
+  if (!res.ok) {
+    const conflicts: string[] | undefined =
+      body?.errors?.conflicts ?? body?.errors?.ValidationErrors?.flatMap?.(
+        (v: Record<string, string[]>) => Object.values(v).flat(),
+      )
+    if (conflicts?.length) {
+      throw new Error(conflicts.join('\n'))
+    }
+    const detail =
+      body?.message ||
+      body?.title ||
+      body?.errors && Object.values(body.errors).flat().join('; ') ||
+      `Request failed (${res.status})`
+    throw new Error(String(detail))
+  }
+  return body as T
+}
+
+const get = <T>(path: string) => request<T>(path)
+const post = <T>(path: string, data: object) =>
+  request<T>(path, { method: 'POST', body: JSON.stringify(data) })
+const put = <T>(path: string, data: object) =>
+  request<T>(path, { method: 'PUT', body: JSON.stringify(data) })
+const del = <T>(path: string) => request<T>(path, { method: 'DELETE' })
+
+import type {
+  Approval,
+  Employee,
+  EmployeeRoleAssignment,
+  Location,
+  MediaProgram,
+  ScheduleDateContainer,
+  DailyScheduleEntryDto,
+  SchedulePersonnel,
+} from './types'
+
+// Full entity shape used for POST/PUT bodies
+export interface DailyScheduleEntry {
+  id: number
+  programId: number
+  locationId: number
+  startTime: string
+  endTime: string
+  status: number
+  workContent?: string | null
+  ethiopianDate?: string | null
+  preparedBy?: string | null
+}
+
+// MediaPrograms
+export const getPrograms = () => get<MediaProgram[]>('/mediaprograms')
+export const createProgram = (data: object) =>
+  post<MediaProgram>('/mediaprograms', data)
+export const updateProgram = (id: number, data: object) =>
+  put<void>(`/mediaprograms/${id}`, data)
+export const deleteProgram = (id: number) => del<void>(`/mediaprograms/${id}`)
+
+// Locations
+export const getLocations = () => get<Location[]>('/locations')
+export const createLocation = (data: object) =>
+  post<Location>('/locations', data)
+export const updateLocation = (id: number, data: object) =>
+  put<void>(`/locations/${id}`, data)
+export const deleteLocation = (id: number) => del<void>(`/locations/${id}`)
+
+// Employees
+export const getEmployees = () => get<Employee[]>('/employees')
+export const createEmployee = (data: object) =>
+  post<Employee>('/employees', data)
+export const updateEmployee = (id: number, data: object) =>
+  put<void>(`/employees/${id}`, data)
+export const deleteEmployee = (id: number) => del<void>(`/employees/${id}`)
+
+// EmployeeRoleAssignments
+export const getRoleAssignments = () =>
+  get<EmployeeRoleAssignment[]>('/employeeroleassignments')
+export const createRoleAssignment = (data: object) =>
+  post<EmployeeRoleAssignment>('/employeeroleassignments', data)
+export const updateRoleAssignment = (id: number, data: object) =>
+  put<EmployeeRoleAssignment>(`/employeeroleassignments/${id}`, data)
+export const deleteRoleAssignment = (id: number) =>
+  del<void>(`/employeeroleassignments/${id}`)
+
+// Schedules
+export const getSchedules = () => get<DailyScheduleEntryDto[]>('/schedules')
+export const getMySchedules = () => get<DailyScheduleEntryDto[]>('/schedules/my')
+export const createSchedule = (data: object) =>
+  post<DailyScheduleEntryDto>('/schedules', data)
+export const updateSchedule = (id: number, data: object) =>
+  put<void>(`/schedules/${id}`, data)
+export const deleteSchedule = (id: number) => del<void>(`/schedules/${id}`)
+export const submitSchedule = (id: number, comment?: string) =>
+  post<void>(`/schedules/${id}/submit`, { comment: comment || null })
+export const withdrawSchedule = (id: number, comment?: string) =>
+  post<void>(`/schedules/${id}/withdraw`, { comment: comment || null })
+
+// Date containers (one per Ethiopian calendar day)
+export interface DateContainerResult {
+  container: ScheduleDateContainer | null
+  entries: DailyScheduleEntryDto[]
+}
+export const getSchedulesByDate = (
+  year: number,
+  month: number,
+  day: number,
+) => get<DateContainerResult>(`/schedules/date/${year}/${month}/${day}`)
+export const closeDate = (year: number, month: number, day: number) =>
+  post<ScheduleDateContainer>(`/schedules/date/${year}/${month}/${day}/close`, {})
+export const reopenDate = (year: number, month: number, day: number) =>
+  post<ScheduleDateContainer>(`/schedules/date/${year}/${month}/${day}/reopen`, {})
+
+// SchedulePersonnel
+export const getSchedulePersonnel = () =>
+  get<SchedulePersonnel[]>('/schedulepersonnel')
+export const createSchedulePersonnel = (data: object) =>
+  post<SchedulePersonnel>('/schedulepersonnel', data)
+export const deleteSchedulePersonnel = (id: number) =>
+  del<void>(`/schedulepersonnel/${id}`)
+
+// Auth
+export interface AuthUser {
+  id: string
+  email: string | null
+  fullName: string
+  employeeId: number | null
+  roles: string[]
+}
+export interface LoginResponse {
+  token: string
+  user: AuthUser
+}
+export const login = (email: string, password: string) =>
+  post<LoginResponse>('/auth/login', { email, password })
+export const register = (data: {
+  email: string
+  password: string
+  fullName: string
+  employeeCode?: string
+}) => post<{ message: string }>('/auth/register', data)
+export const getMe = () => get<AuthUser>('/auth/me')
+
+// ScheduleRevisions
+export interface ScheduleRevision {
+  id: number
+  scheduleId: number
+  changedBy: string
+  changeReason: string | null
+  changedAt: string
+}
+export const getScheduleRevisions = (scheduleId?: number) =>
+  get<ScheduleRevision[]>(
+    `/schedulerevisions${scheduleId ? `?scheduleId=${scheduleId}` : ''}`,
+  )
+
+// AuditLogs
+export interface AuditLog {
+  id: number
+  entityType: string
+  entityId: number
+  action: string
+  performedBy: string
+  details: string | null
+  performedAt: string
+}
+export const getAuditLogs = (entityType?: string, entityId?: number) => {
+  const params = new URLSearchParams()
+  if (entityType) params.set('entityType', entityType)
+  if (entityId) params.set('entityId', String(entityId))
+  const q = params.toString()
+  return get<AuditLog[]>(`/auditlogs${q ? `?${q}` : ''}`)
+}
+
+// Approvals
+export const getApprovals = () => get<Approval[]>('/approvals')
+export const createApproval = (data: object) =>
+  post<Approval>('/approvals', data)
+export const deleteApproval = (id: number) => del<void>(`/approvals/${id}`)

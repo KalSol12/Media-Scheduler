@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: mediascheduler-api
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: ConnectionStrings__DefaultConnection
+        fromDatabase:
+          name: mediascheduler-db
+          property: connectionString
+      - key: Jwt__Key
+        generateValue: true
+      - key: Cors__AllowedOrigins__0
+        value: https://YOUR-VERCEL-APP.vercel.app

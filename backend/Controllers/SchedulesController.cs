@@ -1,0 +1,456 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using MediaScheduler.Api.Data;
+using MediaScheduler.Api.Dtos;
+using MediaScheduler.Api.Models;
+using MediaScheduler.Api.Services;
+using Microsoft.AspNetCore.Authorization;
+using System.Security.Claims;
+
+namespace MediaScheduler.Api.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+[Authorize]
+public class SchedulesController : ControllerBase
+{
+    private readonly ApplicationDbContext _context;
+    private readonly ConflictDetectionService _conflictDetection;
+
+    public SchedulesController(ApplicationDbContext context, ConflictDetectionService conflictDetection)
+    {
+        _context = context;
+        _conflictDetection = conflictDetection;
+    }
+
+    private string Actor => User.Identity?.Name ?? "System";
+
+    private string? CurrentUserId =>
+        User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+    private bool IsAdmin => User.IsInRole("Admin");
+
+    // Only the owner (or an admin) may modify a entry, and only while it is
+    // still a Draft. Submitted/approved/rejected schedules are read-only.
+    private static bool IsOwnerOrAdmin(DailyScheduleEntry s, string? userId, bool isAdmin)
+        => s.OwnerUserId == userId || isAdmin;
+
+    private void LogAudit(int entryId, string action, string? details = null)
+        => _context.AuditLogs.Add(new AuditLog
+        {
+            EntityType = "Schedule",
+            EntityId = entryId,
+            Action = action,
+            PerformedBy = Actor,
+            Details = details,
+            PerformedAt = DateTime.UtcNow
+        });
+
+    private IQueryable<ScheduleDto> ProjectToDto()
+        => _context.DailyScheduleEntries.Select(s => new ScheduleDto
+        {
+            Id = s.Id,
+            ProgramId = s.ProgramId,
+            ProgramTitle = s.Program != null ? s.Program.Title : null,
+            LocationId = s.LocationId,
+            LocationName = s.Location != null ? s.Location.LocationName : null,
+            StartTime = s.StartTime,
+            EndTime = s.EndTime,
+            Status = s.Status,
+            StatusComment = s.StatusComment,
+            WorkContent = s.WorkContent,
+            EthiopianDate = s.EthiopianDate
+                ?? EthiopianCalendar.ToEthiopianDate(s.StartTime),
+            EthiopianTime = EthiopianCalendar.ToEthiopianClock(
+                s.StartTime.AddHours(3)),
+            PreparedBy = s.PreparedBy,
+            OwnerUserId = s.OwnerUserId,
+            CreatedAt = s.CreatedAt,
+            LastUpdatedAt = s.LastUpdatedAt,
+            Approval = s.Approval == null
+                ? null
+                : new ApprovalDto
+                {
+                    Id = s.Approval.Id,
+                    ScheduleId = s.Approval.ScheduleId,
+                    Decision = s.Approval.Decision,
+                    Comments = s.Approval.Comments,
+                    DecidedAt = s.Approval.DecidedAt
+                },
+            Personnel = s.Personnel.Select(sp => new SchedulePersonnelDto
+            {
+                Id = sp.Id,
+                ScheduleId = sp.DailyScheduleEntryId,
+                EmployeeRoleAssignmentId = sp.EmployeeRoleAssignmentId,
+                EmployeeId = sp.EmployeeRoleAssignment != null
+                    ? sp.EmployeeRoleAssignment.EmployeeId
+                    : 0,
+                Role = sp.EmployeeRoleAssignment != null
+                    ? sp.EmployeeRoleAssignment.Role
+                    : null,
+                EmployeeName = sp.EmployeeRoleAssignment != null
+                    && sp.EmployeeRoleAssignment.Employee != null
+                        ? sp.EmployeeRoleAssignment.Employee.FullName
+                        : null
+            }).ToList()
+        });
+
+    // GET: api/schedules
+    // All schedules are visible read-only to every authenticated user,
+    // including other employees' Drafts. Write permissions are enforced
+    // per-endpoint (owner-or-admin, Draft-only edits).
+    [HttpGet]
+    public async Task<ActionResult<IEnumerable<ScheduleDto>>> GetSchedules()
+        => Ok(await ProjectToDto().ToListAsync());
+
+    // GET: api/schedules/my — schedules created by the current user
+    [HttpGet("my")]
+    public async Task<ActionResult<IEnumerable<ScheduleDto>>> GetMySchedules()
+    {
+        var userId = CurrentUserId;
+        if (userId == null) return Unauthorized();
+        return Ok(await ProjectToDto()
+            .Where(s => s.OwnerUserId == userId)
+            .ToListAsync());
+    }
+
+    // GET: api/schedules/5
+    [HttpGet("{id}")]
+    public async Task<ActionResult<ScheduleDto>> GetSchedule(int id)
+    {
+        var entry = await ProjectToDto()
+            .FirstOrDefaultAsync(s => s.Id == id);
+        if (entry == null) return NotFound();
+        return Ok(entry);
+    }
+
+    // POST: api/schedules
+    [HttpPost]
+    public async Task<ActionResult<ScheduleDto>> CreateSchedule(DailyScheduleEntry entry)
+    {
+        // Conflict detection before save
+        var conflicts = await _conflictDetection.DetectConflictsAsync(entry);
+        if (conflicts.Any())
+        {
+            return BadRequest(new
+            {
+                errors = new
+                {
+                    conflicts = conflicts.Select(c => c.Message + (c.Details != null ? $" ({c.Details})" : ""))
+                }
+            });
+        }
+
+        // Ownership comes from server-side claims, never the request body.
+        // New schedules always start as Draft and go through submit/approval.
+        entry.OwnerUserId = CurrentUserId;
+        entry.Status = ScheduleStatus.Draft;
+        if (string.IsNullOrWhiteSpace(entry.PreparedBy))
+            entry.PreparedBy = Actor;
+
+        // Ensure the Ethiopian date is stored so per-day grouping is consistent
+        entry.EthiopianDate ??=
+            EthiopianCalendar.ToEthiopianDate(entry.StartTime);
+
+        // A closed date container rejects new entry creation. Existing
+        // entries on that date are unaffected.
+        var (ecY, ecM, ecD) =
+            EthiopianCalendar.ToEthiopic(entry.StartTime.AddHours(3));
+        var container = await _context.ScheduleDateContainers
+            .FirstOrDefaultAsync(c =>
+                c.EcYear == ecY && c.EcMonth == ecM && c.EcDay == ecD);
+        if (container?.IsClosed == true)
+            return BadRequest(new
+            {
+                message = "This date is closed for new schedules"
+            });
+
+        // Link the entry to its date container (create the container if the
+        // date has never been used before)
+        if (container == null)
+        {
+            container = new ScheduleDateContainer
+            {
+                EcYear = ecY,
+                EcMonth = ecM,
+                EcDay = ecD
+            };
+            _context.ScheduleDateContainers.Add(container);
+            await _context.SaveChangesAsync();
+        }
+        entry.ContainerId = container.Id;
+
+        _context.DailyScheduleEntries.Add(entry);
+        await _context.SaveChangesAsync();
+        LogAudit(entry.Id, "Created",
+            $"ProgramId={entry.ProgramId}, LocationId={entry.LocationId}");
+        await _context.SaveChangesAsync();
+
+        var dto = await ProjectToDto()
+            .FirstAsync(s => s.Id == entry.Id);
+        return CreatedAtAction(nameof(GetSchedule), new { id = entry.Id }, dto);
+    }
+
+    // PUT: api/schedules/5
+    [HttpPut("{id}")]
+    public async Task<IActionResult> UpdateSchedule(int id, DailyScheduleEntry entry)
+    {
+        if (id != entry.Id) return BadRequest();
+
+        var existing = await _context.DailyScheduleEntries.FindAsync(id);
+        if (existing == null) return NotFound();
+
+        // Only Draft or ChangesRequested schedules can be edited, and only by
+        // their owner or an admin. ChangesRequested lets the owner apply the
+        // reviewer's corrections before resubmitting.
+        if (existing.Status != ScheduleStatus.Draft
+            && existing.Status != ScheduleStatus.ChangesRequested)
+            return BadRequest(new { message = "Only Draft or ChangesRequested schedules can be edited" });
+        if (!IsOwnerOrAdmin(existing, CurrentUserId, IsAdmin))
+            return Forbid();
+
+        // Conflict detection before update
+        var conflicts = await _conflictDetection.DetectConflictsAsync(entry);
+        if (conflicts.Any())
+        {
+            return BadRequest(new
+            {
+                errors = new
+                {
+                    conflicts = conflicts.Select(c => c.Message + (c.Details != null ? $" ({c.Details})" : ""))
+                }
+            });
+        }
+
+        // Record a revision capturing previous and new field values
+        _context.DailyScheduleEntryRevisions.Add(new DailyScheduleEntryRevision
+        {
+            DailyScheduleEntryId = id,
+            PreviousSerialNumber = existing.SerialNumber,
+            PreviousProgramId = existing.ProgramId,
+            PreviousLocationId = existing.LocationId,
+            PreviousStartTime = existing.StartTime,
+            PreviousEndTime = existing.EndTime,
+            PreviousStatus = (int)existing.Status,
+            PreviousWorkContent = existing.WorkContent,
+            PreviousEthiopianDate = existing.EthiopianDate,
+            PreviousPreparedBy = existing.PreparedBy,
+            NewSerialNumber = entry.SerialNumber,
+            NewProgramId = entry.ProgramId,
+            NewLocationId = entry.LocationId,
+            NewStartTime = entry.StartTime,
+            NewEndTime = entry.EndTime,
+            NewStatus = (int)existing.Status,
+            NewWorkContent = entry.WorkContent,
+            NewEthiopianDate = entry.EthiopianDate,
+            NewPreparedBy = entry.PreparedBy,
+            ChangedBy = Actor,
+            ChangedAt = DateTime.UtcNow
+        });
+
+        // Apply editable fields onto the tracked entity (avoids tracking a
+        // second instance with the same key and preserves CreatedAt).
+        existing.SerialNumber = string.IsNullOrWhiteSpace(entry.SerialNumber)
+            ? existing.SerialNumber
+            : entry.SerialNumber;
+        existing.ProgramId = entry.ProgramId;
+        existing.LocationId = entry.LocationId;
+        existing.StartTime = entry.StartTime;
+        existing.EndTime = entry.EndTime;
+        // Status is never changed through PUT — use submit/withdraw/approval
+        existing.WorkContent = entry.WorkContent;
+        existing.EthiopianDate = entry.EthiopianDate;
+        existing.PreparedBy = entry.PreparedBy;
+        existing.LastUpdatedAt = DateTime.UtcNow;
+        LogAudit(id, "Updated");
+        await _context.SaveChangesAsync();
+        return NoContent();
+    }
+
+    // POST: api/schedules/5/submit  (Draft -> Pending)
+    // Optional body: { "comment": "..." } — a note to the approver.
+    [HttpPost("{id}/submit")]
+    public async Task<IActionResult> SubmitSchedule(int id, [FromBody] StatusCommentRequest? request)
+    {
+        var entry = await _context.DailyScheduleEntries
+            .Include(s => s.Personnel)
+            .FirstOrDefaultAsync(s => s.Id == id);
+        if (entry == null) return NotFound();
+        if (!IsOwnerOrAdmin(entry, CurrentUserId, IsAdmin))
+            return Forbid();
+        if (entry.Status != ScheduleStatus.Draft
+            && entry.Status != ScheduleStatus.Rejected
+            && entry.Status != ScheduleStatus.ChangesRequested)
+            return BadRequest(new { message = "Only Draft, Rejected, or ChangesRequested schedules can be submitted" });
+
+        var conflicts = await _conflictDetection.DetectConflictsAsync(entry);
+        if (conflicts.Any())
+        {
+            return BadRequest(new
+            {
+                errors = new
+                {
+                    conflicts = conflicts.Select(c => c.Message + (c.Details != null ? $" ({c.Details})" : ""))
+                }
+            });
+        }
+
+        entry.Status = ScheduleStatus.Pending;
+        entry.StatusComment = request?.Comment;
+        entry.LastUpdatedAt = DateTime.UtcNow;
+        LogAudit(id, "Submitted",
+            $"Status: {ScheduleStatus.Draft}/{ScheduleStatus.Rejected} -> Pending"
+            + (string.IsNullOrWhiteSpace(request?.Comment) ? "" : $" | Note: {request.Comment}"));
+        await _context.SaveChangesAsync();
+        return NoContent();
+    }
+
+    // POST: api/schedules/5/withdraw  (Pending/Draft -> Withdrawn)
+    // Optional body: { "comment": "..." } — reason for withdrawal.
+    [HttpPost("{id}/withdraw")]
+    public async Task<IActionResult> WithdrawSchedule(int id, [FromBody] StatusCommentRequest? request)
+    {
+        var entry = await _context.DailyScheduleEntries.FindAsync(id);
+        if (entry == null) return NotFound();
+        if (!IsOwnerOrAdmin(entry, CurrentUserId, IsAdmin))
+            return Forbid();
+        if (entry.Status != ScheduleStatus.Draft
+            && entry.Status != ScheduleStatus.Pending
+            && entry.Status != ScheduleStatus.ChangesRequested)
+            return BadRequest(new { message = "Only Draft, Pending, or ChangesRequested schedules can be withdrawn" });
+
+        entry.Status = ScheduleStatus.Withdrawn;
+        entry.StatusComment = request?.Comment;
+        entry.LastUpdatedAt = DateTime.UtcNow;
+        LogAudit(id, "Withdrawn",
+            string.IsNullOrWhiteSpace(request?.Comment) ? null : $"Reason: {request.Comment}");
+        await _context.SaveChangesAsync();
+        return NoContent();
+    }
+
+    // DELETE: api/schedules/5
+    [HttpDelete("{id}")]
+    public async Task<IActionResult> DeleteSchedule(int id)
+    {
+        var entry = await _context.DailyScheduleEntries.FindAsync(id);
+        if (entry == null) return NotFound();
+        // Draft/ChangesRequested-only for owners; admins may delete any status
+        if (entry.Status != ScheduleStatus.Draft
+            && entry.Status != ScheduleStatus.ChangesRequested
+            && !IsAdmin)
+            return BadRequest(new { message = "Only Draft or ChangesRequested schedules can be deleted" });
+        if (!IsOwnerOrAdmin(entry, CurrentUserId, IsAdmin))
+            return Forbid();
+        LogAudit(id, "Deleted",
+            $"ProgramId={entry.ProgramId}, Status={entry.Status}");
+        _context.DailyScheduleEntries.Remove(entry);
+        await _context.SaveChangesAsync();
+        return NoContent();
+    }
+
+    // ------------------------------------------------------------------
+    // Date containers — one per Ethiopian calendar day
+    // ------------------------------------------------------------------
+
+    private static bool IsValidEcDate(int year, int month, int day)
+        => month >= 1 && month <= 13
+            && day >= 1
+            && day <= EthiopianCalendar.DaysInMonth(year, month);
+
+    // GET: api/schedules/date/2019/4/1 — container state + entries for that EC date
+    [HttpGet("date/{year}/{month}/{day}")]
+    public async Task<IActionResult> GetByDate(int year, int month, int day)
+    {
+        if (!IsValidEcDate(year, month, day))
+            return BadRequest(new { message = "Invalid Ethiopian date" });
+
+        var container = await _context.ScheduleDateContainers
+            .FirstOrDefaultAsync(c =>
+                c.EcYear == year && c.EcMonth == month && c.EcDay == day);
+
+        // Filter to the EC date by the stored "dd/MM/yyyy" label (in memory —
+        // the DTO's EthiopianDate fallback isn't SQL-translatable)
+        var dateLabel = $"{day:D2}/{month:D2}/{year}";
+        var all = await ProjectToDto().ToListAsync();
+        var dayEntries = all
+            .Where(s => s.EthiopianDate == dateLabel)
+            .OrderBy(s => s.StartTime)
+            .ToList();
+
+        return Ok(new
+        {
+            container = container == null
+                ? null
+                : new
+                {
+                    container.Id,
+                    container.EcYear,
+                    container.EcMonth,
+                    container.EcDay,
+                    container.IsClosed,
+                    container.ClosedAtUtc,
+                    container.ClosedBy
+                },
+            entries = dayEntries
+        });
+    }
+
+    // POST: api/schedules/date/2019/4/1/close — admin only
+    [HttpPost("date/{year}/{month}/{day}/close")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> CloseDate(int year, int month, int day)
+        => await SetContainerClosed(year, month, day, true);
+
+    // POST: api/schedules/date/2019/4/1/reopen — admin only
+    [HttpPost("date/{year}/{month}/{day}/reopen")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> ReopenDate(int year, int month, int day)
+        => await SetContainerClosed(year, month, day, false);
+
+    private async Task<IActionResult> SetContainerClosed(
+        int year, int month, int day, bool closed)
+    {
+        if (!IsValidEcDate(year, month, day))
+            return BadRequest(new { message = "Invalid Ethiopian date" });
+
+        var container = await _context.ScheduleDateContainers
+            .FirstOrDefaultAsync(c =>
+                c.EcYear == year && c.EcMonth == month && c.EcDay == day);
+        if (container == null)
+        {
+            container = new ScheduleDateContainer
+            {
+                EcYear = year,
+                EcMonth = month,
+                EcDay = day
+            };
+            _context.ScheduleDateContainers.Add(container);
+        }
+
+        container.IsClosed = closed;
+        container.ClosedAtUtc = closed ? DateTime.UtcNow : null;
+        container.ClosedBy = closed ? Actor : null;
+
+        _context.AuditLogs.Add(new AuditLog
+        {
+            EntityType = "ScheduleDateContainer",
+            EntityId = container.Id,
+            Action = closed ? "Closed" : "Reopened",
+            PerformedBy = Actor,
+            Details = $"EC {day:D2}/{month:D2}/{year}",
+            PerformedAt = DateTime.UtcNow
+        });
+
+        await _context.SaveChangesAsync();
+        return Ok(new
+        {
+            container.Id,
+            container.EcYear,
+            container.EcMonth,
+            container.EcDay,
+            container.IsClosed,
+            container.ClosedAtUtc,
+            container.ClosedBy
+        });
+    }
+}
