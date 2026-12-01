@@ -34,12 +34,12 @@ const statusKey: Record<number, string> = {
 }
 
 const statusStyle: Record<number, string> = {
-  [ScheduleStatus.Draft]: 'bg-gray-100 text-slate-600',
-  [ScheduleStatus.Pending]: 'bg-yellow-100 text-yellow-800',
-  [ScheduleStatus.Approved]: 'bg-green-100 text-green-800',
-  [ScheduleStatus.Rejected]: 'bg-red-100 text-red-800',
-  [ScheduleStatus.Withdrawn]: 'bg-gray-100 text-slate-600',
-  [ScheduleStatus.ChangesRequested]: 'bg-orange-100 text-orange-800',
+  [ScheduleStatus.Draft]: 'status-pill--draft',
+  [ScheduleStatus.Pending]: 'status-pill--pending',
+  [ScheduleStatus.Approved]: 'status-pill--approved',
+  [ScheduleStatus.Rejected]: 'status-pill--rejected',
+  [ScheduleStatus.Withdrawn]: 'status-pill--withdrawn',
+  [ScheduleStatus.ChangesRequested]: 'status-pill--changes',
 }
 
 export default function DaySchedulePage() {
@@ -175,32 +175,26 @@ export default function DaySchedulePage() {
   }
 
   return (
-    <div>
-      <div className="flex flex-wrap items-center gap-3 mb-4">
-        <Link
-          to="/calendar"
-          className="text-sm text-indigo-600 hover:underline"
-        >
-          ← {t('pages.calendar')}
-        </Link>
-        <h1 className="text-2xl font-semibold text-slate-900">
-          {weekdaysFull[ecWeekdayIndex(day)]}, {ecLabel(day)}
-        </h1>
-        {isClosed && (
-          <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-700">
-            {t('daySchedule.closedBadge')}
-          </span>
-        )}
-        <div className="ml-auto flex items-center gap-2">
+    <div className="page-stack day-schedule-page">
+      <div className="page-heading">
+        <div className="page-heading-copy">
+          <Link to="/calendar" className="page-back-link">
+            ← {t('pages.calendar')}
+          </Link>
+          <p className="page-eyebrow">{t('common.appName')}</p>
+          <h1>{weekdaysFull[ecWeekdayIndex(day)]}, {ecLabel(day)}</h1>
+          {isClosed && (
+            <span className="status-pill status-pill--rejected">
+              {t('daySchedule.closedBadge')}
+            </span>
+          )}
+        </div>
+        <div className="page-heading-actions">
           {isAdmin && (
             <button
               onClick={toggleClosed}
               disabled={containerBusy}
-              className={`px-3 py-2 text-sm rounded-md border disabled:opacity-50 ${
-                isClosed
-                  ? 'border-green-600 text-green-700 hover:bg-green-50'
-                  : 'border-red-600 text-red-700 hover:bg-red-50'
-              }`}
+              className={`app-button ${isClosed ? 'app-button--secondary' : 'app-button--danger'}`}
             >
               {containerBusy
                 ? '…'
@@ -215,7 +209,7 @@ export default function DaySchedulePage() {
                 setEditing(null)
                 setShowForm(true)
               }}
-              className="px-4 py-2 bg-indigo-600 text-white text-sm rounded-md hover:bg-indigo-500"
+              className="app-button app-button--primary"
             >
               {t('schedules.addMySchedule')}
             </button>
@@ -225,7 +219,7 @@ export default function DaySchedulePage() {
 
       {/* Day summary: total entries + per-status counts */}
       {!loading && daySchedules.length > 0 && (
-        <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+        <div className="day-summary">
           <span className="font-medium text-slate-700">
             {t('daySchedule.totalEntries', { count: daySchedules.length })}
           </span>
@@ -244,11 +238,7 @@ export default function DaySchedulePage() {
         </div>
       )}
 
-      {error && (
-        <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-md">
-          {error}
-        </div>
-      )}
+      {error && <div role="alert" className="app-alert app-alert--error">{error}</div>}
 
       {showForm && (
         <ScheduleForm
@@ -263,8 +253,8 @@ export default function DaySchedulePage() {
         />
       )}
 
-      <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-x-auto">
-        <table className="w-full text-sm">
+      <div className="surface-card table-scroll">
+        <table className="data-table">
           <thead className="bg-slate-50 border-b border-slate-200">
             <tr>
               <th className="text-left px-3 py-2 font-medium text-slate-600">#</th>
@@ -303,8 +293,11 @@ export default function DaySchedulePage() {
               </tr>
             ) : daySchedules.length === 0 ? (
               <tr>
-                <td colSpan={9} className="px-4 py-6 text-center text-slate-500">
-                  {t('schedules.noSchedules')}
+                <td colSpan={9}>
+                  <div className="table-empty-state" role="status">
+                    <span className="table-empty-mark" aria-hidden="true">MS</span>
+                    <span>{t('schedules.noSchedules')}</span>
+                  </div>
                 </td>
               </tr>
             ) : (
@@ -336,7 +329,7 @@ export default function DaySchedulePage() {
                   </td>
                   <td className="px-3 py-2">
                     <span
-                      className={`px-2 py-0.5 rounded-full text-xs font-medium ${statusStyle[s.status] ?? 'bg-gray-100'}`}
+                      className={`status-pill ${statusStyle[s.status] ?? 'status-pill--draft'}`}
                     >
                       {statusKey[s.status] ? t(statusKey[s.status]) : s.status}
                     </span>
@@ -350,7 +343,7 @@ export default function DaySchedulePage() {
                     <div className="flex gap-2 items-center whitespace-nowrap">
                       <button
                         onClick={() => setViewing(s)}
-                        className="text-slate-600 hover:underline"
+                        className="table-action"
                       >
                         {t('schedules.viewDetails')}
                       </button>
@@ -360,7 +353,7 @@ export default function DaySchedulePage() {
                             setEditing(s)
                             setShowForm(true)
                           }}
-                          className="text-indigo-600 hover:underline"
+                          className="table-action"
                         >
                           {t('common.edit')}
                         </button>
@@ -371,7 +364,7 @@ export default function DaySchedulePage() {
                           s.status === ScheduleStatus.ChangesRequested) && (
                           <button
                             onClick={() => handleSubmitForApproval(s.id)}
-                            className="text-green-600 hover:underline"
+                            className="table-action"
                           >
                             {t('schedules.submit')}
                           </button>
@@ -382,7 +375,7 @@ export default function DaySchedulePage() {
                           s.status === ScheduleStatus.ChangesRequested) && (
                           <button
                             onClick={() => handleWithdraw(s.id)}
-                            className="text-orange-600 hover:underline"
+                            className="table-action"
                           >
                             {t('schedules.withdraw')}
                           </button>
@@ -390,7 +383,7 @@ export default function DaySchedulePage() {
                       {canModify(s) && (
                         <button
                           onClick={() => handleDelete(s.id)}
-                          className="text-red-600 hover:underline"
+                          className="table-action table-action--danger"
                         >
                           {t('common.delete')}
                         </button>

@@ -4,6 +4,12 @@ import LanguageDetector from 'i18next-browser-languagedetector'
 import en from './locales/en.json'
 import am from './locales/am.json'
 
+if (typeof document !== 'undefined') {
+  i18n.on('languageChanged', (language) => {
+    document.documentElement.lang = language
+  })
+}
+
 void i18n
   .use(LanguageDetector)
   .use(initReactI18next)

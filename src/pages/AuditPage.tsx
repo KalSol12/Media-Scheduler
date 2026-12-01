@@ -25,13 +25,16 @@ export default function AuditPage() {
   }, [refresh])
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-4">
-        <h1 className="text-2xl font-semibold text-slate-900">{t('pages.audit')}</h1>
+    <div className="page-stack audit-page">
+      <div className="page-heading">
+        <div className="page-heading-copy">
+          <p className="page-eyebrow">{t('nav.management')}</p>
+          <h1>{t('pages.audit')}</h1>
+        </div>
         <select
           value={entityType}
           onChange={(e) => setEntityType(e.target.value)}
-          className="border border-slate-300 rounded-lg px-2 py-1.5 text-sm"
+          aria-label={t('audit.allEntities')}
         >
           <option value="">{t('audit.allEntities')}</option>
           <option value="Schedule">Schedule</option>
@@ -39,14 +42,10 @@ export default function AuditPage() {
         </select>
       </div>
 
-      {error && (
-        <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-md">
-          {error}
-        </div>
-      )}
+      {error && <div role="alert" className="app-alert app-alert--error">{error}</div>}
 
-      <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-x-auto">
-        <table className="w-full text-sm">
+      <div className="surface-card table-scroll">
+        <table className="data-table">
           <thead className="bg-slate-50 border-b border-slate-200">
             <tr>
               <th className="text-left px-3 py-2 font-medium text-slate-600">{t('audit.time')}</th>
@@ -65,8 +64,11 @@ export default function AuditPage() {
               </tr>
             ) : logs.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-4 py-6 text-center text-slate-500">
-                  {t('audit.noEntries')}
+                <td colSpan={5}>
+                  <div className="table-empty-state" role="status">
+                    <span className="table-empty-mark" aria-hidden="true">MS</span>
+                    <span>{t('audit.noEntries')}</span>
+                  </div>
                 </td>
               </tr>
             ) : (

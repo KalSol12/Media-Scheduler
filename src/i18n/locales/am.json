@@ -1,5 +1,7 @@
 {
   "nav": {
+    "workspace": "የሥራ ቦታ",
+    "management": "አስተዳደር",
     "schedules": "መርሐግብሮች",
     "calendar": "የቀን መቁጠሪያ",
     "approvals": "ማጽደቂያዎች",
@@ -14,6 +16,7 @@
     "loading": "በመጫን ላይ…",
     "signOut": "ውጣ",
     "admin": "አስተዳዳሪ",
+    "teamMember": "የቡድን አባል",
     "save": "አስቀምጥ",
     "saving": "በማስቀመጥ ላይ…",
     "update": "አዘምን",
@@ -28,6 +31,8 @@
     "today": "ዛሬ",
     "invalidDate": "ልክ ያልሆነ ቀን።",
     "back": "ተመለስ",
+    "previous": "ያለፈው ጊዜ",
+    "next": "ቀጣይ ጊዜ",
     "close": "ዝጋ",
     "language": "ቋንቋ",
     "print": "አትም"
@@ -35,6 +40,8 @@
   "crud": {
     "addNew": "አዲስ ጨምር",
     "noRecords": "ምንም መዝገቦች አልተገኙም።",
+    "recordsCount": "{{count}} መዝገቦች በዚህ የሥራ ቦታ።",
+    "confirmDelete": "ይህን መዝገብ ይሰርዙ?",
     "yes": "አዎ",
     "no": "አይደለም",
     "title": "ርዕስ",
@@ -57,7 +64,9 @@
   },
   "pages": {
     "schedules": "መርሐግብሮች",
+    "schedulesDescription": "እያንዳንዱን የምርት ፈረቃ ያቅዱ እና ይከታተሉ።",
     "calendar": "የቀን መቁጠሪያ",
+    "calendarDescription": "በኢትዮጵያ የቀን አቆጣጠር ሁሉንም ምደባዎች ይመልከቱ።",
     "approvals": "በመጠባበቅ ላይ ያሉ ማጽደቂያዎች",
     "audit": "የኦዲት ታሪክ",
     "login": "የሚዲያ መርሐግብር",
@@ -164,6 +173,7 @@
   },
   "approvals": {
     "decision": "ውሳኔ",
+    "pendingCount": "{{count}} መርሐግብሮች ክለሳ እየጠበቁ ነው።",
     "decisionPlaceholder": "ውሳኔ…",
     "commentsPlaceholder": "አስተያየቶች / የውድቅ ምክንያት",
     "chooseFirst": "መጀመሪያ አጽድቅ ወይም ውድቅ ያድርጉ",

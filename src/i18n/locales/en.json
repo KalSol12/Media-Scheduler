@@ -1,5 +1,7 @@
 {
   "nav": {
+    "workspace": "Workspace",
+    "management": "Management",
     "schedules": "Schedules",
     "calendar": "Calendar",
     "approvals": "Approvals",
@@ -14,6 +16,7 @@
     "loading": "Loading…",
     "signOut": "Sign out",
     "admin": "Admin",
+    "teamMember": "Team member",
     "save": "Save",
     "saving": "Saving…",
     "update": "Update",
@@ -28,6 +31,8 @@
     "today": "Today",
     "invalidDate": "Invalid date.",
     "back": "Back",
+    "previous": "Previous period",
+    "next": "Next period",
     "close": "Close",
     "language": "Language",
     "print": "Print"
@@ -35,6 +40,8 @@
   "crud": {
     "addNew": "Add New",
     "noRecords": "No records found.",
+    "recordsCount": "{{count}} records in this workspace.",
+    "confirmDelete": "Delete this record?",
     "yes": "Yes",
     "no": "No",
     "title": "Title",
@@ -57,7 +64,9 @@
   },
   "pages": {
     "schedules": "Schedules",
+    "schedulesDescription": "Plan and track every production shift.",
     "calendar": "Calendar",
+    "calendarDescription": "See every assignment across the Ethiopian calendar.",
     "approvals": "Pending Approvals",
     "audit": "Audit History",
     "login": "Media Scheduler",
@@ -164,6 +173,7 @@
   },
   "approvals": {
     "decision": "Decision",
+    "pendingCount": "{{count}} schedules awaiting review.",
     "decisionPlaceholder": "Decision…",
     "commentsPlaceholder": "Comments / rejection reason",
     "chooseFirst": "Choose a decision first",
