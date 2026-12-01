@@ -18,8 +18,14 @@ builder.Services.AddControllers()
         opts.JsonSerializerOptions.Converters.Add(new UtcDateTimeJsonConverter());
     });
 
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+if (string.IsNullOrWhiteSpace(connectionString))
+    throw new InvalidOperationException(
+        "ConnectionStrings:DefaultConnection is not configured. " +
+        "Set the ConnectionStrings__DefaultConnection environment variable.");
+
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+    options.UseNpgsql(connectionString));
 
 builder.Services.AddHealthChecks();
 builder.Services.AddSwaggerGen();
