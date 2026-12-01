@@ -1,0 +1,167 @@
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router-dom'
+import { getSchedules } from '../api/client'
+import {
+  ScheduleStatus,
+  type DailyScheduleEntryDto,
+} from '../api/types'
+import { cameramanNames, reporterNames } from '../utils/personnel'
+import { ethiopianDateLong, ethiopianRange } from '../utils/ethiopian'
+
+const statusKey: Record<number, string> = {
+  [ScheduleStatus.Draft]: 'status.draft',
+  [ScheduleStatus.Pending]: 'status.pending',
+  [ScheduleStatus.Approved]: 'status.approved',
+  [ScheduleStatus.Rejected]: 'status.rejected',
+  [ScheduleStatus.Withdrawn]: 'status.withdrawn',
+  [ScheduleStatus.ChangesRequested]: 'status.changesRequested',
+}
+
+export default function PrintSchedulePage() {
+  const { t } = useTranslation()
+  const [params] = useSearchParams()
+  const dateParam = params.get('date') // YYYY-MM-DD
+  const target = dateParam ? new Date(dateParam) : new Date()
+
+  const [rows, setRows] = useState<DailyScheduleEntryDto[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    getSchedules()
+      .then((all) => {
+        const day = all
+          .filter((s) => {
+            const d = new Date(s.startTime)
+            return (
+              d.getFullYear() === target.getFullYear() &&
+              d.getMonth() === target.getMonth() &&
+              d.getDate() === target.getDate()
+            )
+          })
+          .sort((a, b) => a.startTime.localeCompare(b.startTime))
+        setRows(day)
+      })
+      .catch((e) =>
+        setError(e instanceof Error ? e.message : 'Failed to load'),
+      )
+      .finally(() => setLoading(false))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dateParam])
+
+  const dateLabel = ethiopianDateLong(target)
+
+  return (
+    <div className="print-page max-w-5xl mx-auto p-6 bg-white">
+      <div className="print-hidden flex items-center justify-between mb-4">
+        <button
+          onClick={() => window.print()}
+          className="px-4 py-2 bg-indigo-600 text-white text-sm rounded-md hover:bg-indigo-500"
+        >
+          {t('common.print')}
+        </button>
+        <span className="text-sm text-slate-500">
+          {t('print.hint')}
+        </span>
+      </div>
+
+      <div className="text-center mb-6">
+        <h1 className="text-xl font-bold text-slate-900">
+          {t('pages.printSchedule')}
+        </h1>
+        <p className="text-sm text-slate-600 mt-1">{dateLabel}</p>
+      </div>
+
+      {error && (
+        <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-md">
+          {error}
+        </div>
+      )}
+      {loading && <div className="text-slate-500">{t('common.loading')}</div>}
+
+      <table className="w-full text-sm border-collapse border border-gray-400">
+        <thead>
+          <tr className="bg-gray-100">
+            {[
+              'ተ.ቁ',
+              t('schedules.program'),
+              t('schedules.workContent'),
+              t('schedules.time'),
+              t('schedules.location'),
+              t('schedules.reporter'),
+              t('schedules.cameraman'),
+              t('schedules.preparedBy'),
+              t('print.review'),
+            ].map((h) => (
+              <th
+                key={h}
+                className="border border-gray-400 px-2 py-1.5 text-left font-semibold"
+              >
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.length === 0 && !loading && (
+            <tr>
+              <td colSpan={9} className="border border-gray-400 px-3 py-6 text-center text-slate-500">
+                {t('print.noSchedules')}
+              </td>
+            </tr>
+          )}
+          {rows.map((s, idx) => {
+            const reporters = reporterNames(s)
+            const cameramen = cameramanNames(s)
+            const review = s.approval
+              ? `${s.approval.decision === 1
+                  ? t('status.approved')
+                  : s.approval.decision === 3
+                    ? t('status.changesRequested')
+                    : t('status.rejected')}${
+                  s.approval.comments ? ` — ${s.approval.comments}` : ''
+                }`
+              : ''
+            return (
+              <tr key={s.id} className="align-top">
+                <td className="border border-gray-400 px-2 py-1.5 text-center">
+                  {idx + 1}
+                </td>
+                <td className="border border-gray-400 px-2 py-1.5">
+                  {s.programTitle ?? `#${s.programId}`}
+                </td>
+                <td className="border border-gray-400 px-2 py-1.5">
+                  {s.workContent ?? '—'}
+                </td>
+                <td className="border border-gray-400 px-2 py-1.5 whitespace-nowrap">
+                  {ethiopianRange(s.startTime, s.endTime)}
+                </td>
+                <td className="border border-gray-400 px-2 py-1.5">
+                  {s.locationName ?? `#${s.locationId}`}
+                </td>
+                <td className="border border-gray-400 px-2 py-1.5">
+                  {reporters || '—'}
+                </td>
+                <td className="border border-gray-400 px-2 py-1.5">
+                  {cameramen || '—'}
+                </td>
+                <td className="border border-gray-400 px-2 py-1.5">
+                  {s.preparedBy ?? '—'}
+                </td>
+                <td className="border border-gray-400 px-2 py-1.5">
+                  {review || (statusKey[s.status] ? t(statusKey[s.status]) : s.status)}
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+
+      <div className="mt-8 flex justify-between text-sm text-slate-600">
+        <span>{t('print.printedAt', { date: new Date().toLocaleString() })}</span>
+        <span>{t('common.appName')}</span>
+      </div>
+    </div>
+  )
+}
