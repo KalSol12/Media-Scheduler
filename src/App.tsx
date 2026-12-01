@@ -47,18 +47,18 @@ function Shell() {
     .toUpperCase()
 
   return (
-    <div className="min-h-screen bg-slate-100">
-      <header className="print-hidden bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white shadow-md sticky top-0 z-10">
-        <div className="max-w-7xl mx-auto px-4 flex items-center gap-5 h-16">
-          <div className="flex items-center gap-2.5">
-            <span className="flex items-center justify-center w-9 h-9 rounded-xl bg-indigo-500/20 ring-1 ring-indigo-400/40 text-indigo-300 font-bold text-sm">
+    <div className="min-h-screen bg-slate-50">
+      <header className="print-hidden sticky top-0 z-10 border-b border-slate-200/80 bg-white/95 text-slate-900 shadow-sm backdrop-blur">
+        <div className="mx-auto flex min-h-16 max-w-7xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 sm:px-6 lg:flex-nowrap lg:py-0">
+          <div className="flex shrink-0 items-center gap-3">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-sm font-bold text-white shadow-sm shadow-indigo-900/15">
               MS
             </span>
-            <span className="font-semibold text-white tracking-tight">
+            <span className="font-semibold tracking-tight text-slate-900">
               {t('common.appName')}
             </span>
           </div>
-          <nav className="flex gap-1 overflow-x-auto">
+          <nav aria-label={t('common.appName')} className="order-3 -mx-1 flex w-full gap-1 overflow-x-auto pb-0.5 lg:order-none lg:mx-0 lg:w-auto lg:pb-0">
             <NavLink to="/schedules" className={navLinkClass}>
               {t('nav.schedules')}
             </NavLink>
