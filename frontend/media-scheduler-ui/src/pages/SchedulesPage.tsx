@@ -13,6 +13,7 @@ import {
   ethiopianRange,
   localWeekdayIndex,
 } from '../utils/ethiopian'
+import ScheduleActionsSelect from '../components/ScheduleActionsSelect'
 import ScheduleDetailsModal from '../components/ScheduleDetailsModal'
 import ScheduleForm from '../components/ScheduleForm'
 import { ScheduleStatus, type DailyScheduleEntryDto } from '../api/types'
@@ -310,55 +311,34 @@ export default function SchedulesPage() {
                       )}
                     </td>
                     <td className="px-3 py-2">
-                      <div className="flex gap-2 items-center whitespace-nowrap">
-                        <button
-                          onClick={() => setViewing(s)}
-                          className="table-action"
-                        >
-                          {t('schedules.viewDetails')}
-                        </button>
-                        {canModify(s) && (
-                          <button
-                            onClick={() => {
-                              setEditing(s)
-                              setShowForm(true)
-                            }}
-                            className="table-action"
-                          >
-                            {t('common.edit')}
-                          </button>
-                        )}
-                        {isOwnerOrAdmin(s) &&
+                      <ScheduleActionsSelect
+                        onView={() => setViewing(s)}
+                        onEdit={
+                          canModify(s)
+                            ? () => {
+                                setEditing(s)
+                                setShowForm(true)
+                              }
+                            : undefined
+                        }
+                        onSubmit={
+                          isOwnerOrAdmin(s) &&
                           (s.status === ScheduleStatus.Draft ||
                             s.status === ScheduleStatus.Rejected ||
-                            s.status === ScheduleStatus.ChangesRequested) && (
-                            <button
-                              onClick={() => handleSubmitForApproval(s.id)}
-                              className="table-action"
-                            >
-                              {t('schedules.submit')}
-                            </button>
-                          )}
-                        {isOwnerOrAdmin(s) &&
+                            s.status === ScheduleStatus.ChangesRequested)
+                            ? () => handleSubmitForApproval(s.id)
+                            : undefined
+                        }
+                        onWithdraw={
+                          isOwnerOrAdmin(s) &&
                           (s.status === ScheduleStatus.Draft ||
                             s.status === ScheduleStatus.Pending ||
-                            s.status === ScheduleStatus.ChangesRequested) && (
-                            <button
-                              onClick={() => handleWithdraw(s.id)}
-                              className="table-action"
-                            >
-                              {t('schedules.withdraw')}
-                            </button>
-                          )}
-                        {canModify(s) && (
-                          <button
-                            onClick={() => handleDelete(s.id)}
-                            className="table-action"
-                          >
-                            {t('common.delete')}
-                          </button>
-                        )}
-                      </div>
+                            s.status === ScheduleStatus.ChangesRequested)
+                            ? () => handleWithdraw(s.id)
+                            : undefined
+                        }
+                        onDelete={canModify(s) ? () => handleDelete(s.id) : undefined}
+                      />
                     </td>
                   </tr>
                 )
