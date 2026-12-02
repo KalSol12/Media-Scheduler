@@ -1,3 +1,9 @@
+databases:
+  - name: mediascheduler-db
+    plan: free
+    databaseName: mediascheduler
+    user: mediascheduler
+
 services:
   - type: web
     name: mediascheduler-api
