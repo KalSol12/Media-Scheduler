@@ -1,6 +1,6 @@
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AuthProvider, useAuth } from './auth/AuthContext'
 import LanguageSwitcher from './components/LanguageSwitcher'
 import ApprovalsPage from './pages/ApprovalsPage'
@@ -38,6 +38,9 @@ function Shell() {
   const [sidebarOpen, setSidebarOpen] = useState(
     () => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches,
   )
+  const sidebarRef = useRef<HTMLElement>(null)
+  const sidebarToggleRef = useRef<HTMLButtonElement>(null)
+  const previousSidebarOpen = useRef(sidebarOpen)
 
   useEffect(() => {
     const desktopQuery = window.matchMedia('(min-width: 1024px)')
@@ -48,11 +51,49 @@ function Shell() {
 
   useEffect(() => {
     if (!sidebarOpen) return
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setSidebarOpen(false)
+    const sidebar = sidebarRef.current
+    if (!sidebar) return
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setSidebarOpen(false)
+        return
+      }
+      if (window.matchMedia('(min-width: 1024px)').matches || event.key !== 'Tab') return
+
+      const focusableElements = Array.from(
+        sidebar.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((element) => element.getClientRects().length > 0)
+      const firstElement = focusableElements[0]
+      const lastElement = focusableElements[focusableElements.length - 1]
+      if (!firstElement || !lastElement) return
+
+      if (!sidebar.contains(document.activeElement)) {
+        event.preventDefault()
+        ;(event.shiftKey ? lastElement : firstElement).focus()
+      } else if (event.shiftKey && document.activeElement === firstElement) {
+        event.preventDefault()
+        lastElement.focus()
+      } else if (!event.shiftKey && document.activeElement === lastElement) {
+        event.preventDefault()
+        firstElement.focus()
+      }
     }
-    window.addEventListener('keydown', closeOnEscape)
-    return () => window.removeEventListener('keydown', closeOnEscape)
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [sidebarOpen])
+
+  useEffect(() => {
+    const mobileViewport = window.matchMedia('(max-width: 1023px)').matches
+    if (mobileViewport && sidebarOpen && !previousSidebarOpen.current) {
+      sidebarRef.current?.querySelector<HTMLElement>('.app-nav-link')?.focus()
+    } else if (mobileViewport && !sidebarOpen && previousSidebarOpen.current) {
+      sidebarToggleRef.current?.focus()
+    }
+    previousSidebarOpen.current = sidebarOpen
   }, [sidebarOpen])
 
   const primaryItems: NavigationItem[] = [
@@ -104,6 +145,7 @@ function Shell() {
   return (
     <div className={`app-shell ${sidebarOpen ? 'sidebar-open' : 'sidebar-closed'}`}>
       <aside
+        ref={sidebarRef}
         id="app-sidebar"
         className={`app-sidebar print-hidden ${sidebarOpen ? 'is-open' : 'is-closed'}`}
         aria-label={t('common.appName')}
@@ -168,6 +210,7 @@ function Shell() {
         <header className="app-topbar print-hidden">
           <div className="app-topbar-context">
             <button
+              ref={sidebarToggleRef}
               type="button"
               className="app-sidebar-toggle"
               onClick={() => setSidebarOpen((open) => !open)}
