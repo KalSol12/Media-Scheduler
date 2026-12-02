@@ -1,6 +1,6 @@
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { AuthProvider, useAuth } from './auth/AuthContext'
 import LanguageSwitcher from './components/LanguageSwitcher'
 import ApprovalsPage from './pages/ApprovalsPage'
@@ -35,6 +35,25 @@ function Shell() {
   const { user, isAdmin, logout } = useAuth()
   const { t } = useTranslation()
   const { pathname } = useLocation()
+  const [sidebarOpen, setSidebarOpen] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches,
+  )
+
+  useEffect(() => {
+    const desktopQuery = window.matchMedia('(min-width: 1024px)')
+    const syncSidebar = (event: MediaQueryListEvent) => setSidebarOpen(event.matches)
+    desktopQuery.addEventListener('change', syncSidebar)
+    return () => desktopQuery.removeEventListener('change', syncSidebar)
+  }, [])
+
+  useEffect(() => {
+    if (!sidebarOpen) return
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSidebarOpen(false)
+    }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [sidebarOpen])
 
   const primaryItems: NavigationItem[] = [
     { to: '/schedules', label: t('nav.schedules'), mark: 'SC' },
@@ -50,8 +69,7 @@ function Shell() {
         { to: '/audit', label: t('nav.audit'), mark: 'AU' },
       ]
     : []
-  const allItems = [...primaryItems, ...managementItems]
-  const activeItem = allItems.find((item) => pathname === item.to)
+  const activeItem = [...primaryItems, ...managementItems].find((item) => pathname === item.to)
   const pageTitle = pathname.startsWith('/schedule/day/')
     ? t('pages.calendar')
     : pathname.startsWith('/print/schedule')
@@ -71,6 +89,9 @@ function Shell() {
         key={item.to}
         to={item.to}
         end={item.to === '/schedules'}
+        onClick={() => {
+          if (window.matchMedia('(max-width: 1023px)').matches) setSidebarOpen(false)
+        }}
         className={({ isActive }) =>
           `app-nav-link ${isActive || (item.to === '/schedules' && pathname === '/') ? 'is-active' : ''}`
         }
@@ -81,11 +102,23 @@ function Shell() {
     ))
 
   return (
-    <div className="app-shell">
-      <aside className="app-sidebar print-hidden">
+    <div className={`app-shell ${sidebarOpen ? 'sidebar-open' : 'sidebar-closed'}`}>
+      <aside
+        id="app-sidebar"
+        className={`app-sidebar print-hidden ${sidebarOpen ? 'is-open' : 'is-closed'}`}
+        aria-label={t('common.appName')}
+      >
         <div className="app-brand">
           <span className="app-brand-mark">MS</span>
           <span className="app-brand-name">{t('common.appName')}</span>
+          <button
+            type="button"
+            className="app-sidebar-dismiss"
+            onClick={() => setSidebarOpen(false)}
+            aria-label={t('common.closeSidebar')}
+          >
+            ×
+          </button>
         </div>
 
         <nav aria-label={t('common.appName')} className="app-sidebar-nav">
@@ -122,10 +155,33 @@ function Shell() {
           </div>
         </div>
       </aside>
+      {sidebarOpen && (
+        <button
+          type="button"
+          className="app-sidebar-backdrop print-hidden"
+          aria-label={t('common.closeSidebar')}
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
 
       <div className="app-main-column">
         <header className="app-topbar print-hidden">
           <div className="app-topbar-context">
+            <button
+              type="button"
+              className="app-sidebar-toggle"
+              onClick={() => setSidebarOpen((open) => !open)}
+              aria-expanded={sidebarOpen}
+              aria-controls="app-sidebar"
+              aria-label={sidebarOpen ? t('common.closeSidebar') : t('common.openSidebar')}
+              title={sidebarOpen ? t('common.closeSidebar') : t('common.openSidebar')}
+            >
+              <span className={`app-menu-icon ${sidebarOpen ? 'is-open' : ''}`} aria-hidden="true">
+                <span />
+                <span />
+                <span />
+              </span>
+            </button>
             <div className="app-mobile-brand">
               <span className="app-brand-mark">MS</span>
               <span className="app-brand-name">{t('common.appName')}</span>
@@ -148,10 +204,6 @@ function Shell() {
             </button>
           </div>
         </header>
-
-        <nav aria-label={t('common.appName')} className="app-mobile-nav print-hidden">
-          {renderLinks(allItems)}
-        </nav>
 
         <main className="app-main">
           <Routes>

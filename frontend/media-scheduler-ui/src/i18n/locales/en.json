@@ -34,6 +34,8 @@
     "previous": "Previous period",
     "next": "Next period",
     "close": "Close",
+    "openSidebar": "Open navigation",
+    "closeSidebar": "Close navigation",
     "language": "Language",
     "print": "Print"
   },
