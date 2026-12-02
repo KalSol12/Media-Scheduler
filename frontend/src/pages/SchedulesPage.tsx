@@ -13,6 +13,7 @@ import {
   ethiopianRange,
   localWeekdayIndex,
 } from '../utils/ethiopian'
+import ScheduleActionsSelect from '../components/ScheduleActionsSelect'
 import ScheduleDetailsModal from '../components/ScheduleDetailsModal'
 import ScheduleForm from '../components/ScheduleForm'
 import { ScheduleStatus, type DailyScheduleEntryDto } from '../api/types'
@@ -27,12 +28,12 @@ const statusKey: Record<number, string> = {
 }
 
 const statusStyle: Record<number, string> = {
-  [ScheduleStatus.Draft]: 'bg-gray-100 text-slate-600',
-  [ScheduleStatus.Pending]: 'bg-yellow-100 text-yellow-800',
-  [ScheduleStatus.Approved]: 'bg-green-100 text-green-800',
-  [ScheduleStatus.Rejected]: 'bg-red-100 text-red-800',
-  [ScheduleStatus.Withdrawn]: 'bg-gray-100 text-slate-600',
-  [ScheduleStatus.ChangesRequested]: 'bg-orange-100 text-orange-800',
+  [ScheduleStatus.Draft]: 'status-pill--draft',
+  [ScheduleStatus.Pending]: 'status-pill--pending',
+  [ScheduleStatus.Approved]: 'status-pill--approved',
+  [ScheduleStatus.Rejected]: 'status-pill--rejected',
+  [ScheduleStatus.Withdrawn]: 'status-pill--withdrawn',
+  [ScheduleStatus.ChangesRequested]: 'status-pill--changes',
 }
 
 export default function SchedulesPage() {
@@ -119,32 +120,49 @@ export default function SchedulesPage() {
       (statusFilter === null || s.status === statusFilter) &&
       (!mineOnly || s.ownerUserId === user?.id),
   )
+  const pendingCount = schedules.filter((s) => s.status === ScheduleStatus.Pending).length
+  const approvedCount = schedules.filter((s) => s.status === ScheduleStatus.Approved).length
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-4">
-        <h1 className="text-2xl font-semibold text-slate-900">
-          {t('pages.schedules')}
-        </h1>
+    <div className="page-stack schedules-page">
+      <div className="page-heading">
+        <div className="page-heading-copy">
+          <p className="page-eyebrow">{t('common.appName')}</p>
+          <h1>{t('pages.schedules')}</h1>
+          <p className="page-subtitle">{t('pages.schedulesDescription')}</p>
+        </div>
         <button
           onClick={() => {
             setEditing(null)
             setShowForm(true)
           }}
-          className="px-4 py-2 bg-indigo-600 text-white text-sm rounded-md hover:bg-indigo-500"
+          className="app-button app-button--primary"
         >
+          <span aria-hidden="true">+</span>
           {t('schedules.newSchedule')}
         </button>
       </div>
 
-      <div className="flex flex-wrap gap-2 mb-4 items-center">
+      <div className="summary-grid" aria-label={t('pages.schedules')}>
+        <div className="summary-card">
+          <span className="summary-label">{t('common.all')}</span>
+          <strong className="summary-value">{schedules.length}</strong>
+        </div>
+        <div className="summary-card summary-card--amber">
+          <span className="summary-label">{t('status.pending')}</span>
+          <strong className="summary-value">{pendingCount}</strong>
+        </div>
+        <div className="summary-card summary-card--teal">
+          <span className="summary-label">{t('status.approved')}</span>
+          <strong className="summary-value">{approvedCount}</strong>
+        </div>
+      </div>
+
+      <div className="filter-toolbar schedule-filters">
         <button
           onClick={() => setStatusFilter(null)}
-          className={`px-3 py-1.5 text-sm rounded-md ${
-            statusFilter === null
-              ? 'bg-indigo-600 text-white'
-              : 'bg-white border border-gray-300 text-slate-700 hover:bg-gray-100'
-          }`}
+          aria-pressed={statusFilter === null}
+          className={`filter-chip ${statusFilter === null ? 'is-active' : ''}`}
         >
           {t('common.all')}
         </button>
@@ -154,16 +172,13 @@ export default function SchedulesPage() {
             onClick={() =>
               setStatusFilter(statusFilter === Number(v) ? null : Number(v))
             }
-            className={`px-3 py-1.5 text-sm rounded-md ${
-              statusFilter === Number(v)
-                ? 'bg-indigo-600 text-white'
-                : 'bg-white border border-gray-300 text-slate-700 hover:bg-gray-100'
-            }`}
+            aria-pressed={statusFilter === Number(v)}
+            className={`filter-chip ${statusFilter === Number(v) ? 'is-active' : ''}`}
           >
             {t(statusKey[Number(v)])}
           </button>
         ))}
-        <label className="ml-auto flex items-center gap-2 text-sm text-slate-600">
+        <label className="filter-checkbox">
           <input
             type="checkbox"
             checked={mineOnly}
@@ -174,7 +189,7 @@ export default function SchedulesPage() {
       </div>
 
       {error && (
-        <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-md">
+        <div role="alert" className="app-alert app-alert--error">
           {error}
         </div>
       )}
@@ -191,8 +206,8 @@ export default function SchedulesPage() {
         />
       )}
 
-      <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-x-auto">
-        <table className="w-full text-sm">
+      <div className="surface-card table-scroll">
+        <table className="data-table schedules-table">
           <thead className="bg-slate-50 border-b border-slate-200">
             <tr>
               <th className="text-left px-3 py-2 font-medium text-slate-600">#</th>
@@ -234,8 +249,11 @@ export default function SchedulesPage() {
               </tr>
             ) : visibleSchedules.length === 0 ? (
               <tr>
-                <td colSpan={10} className="px-4 py-6 text-center text-slate-500">
-                  {t('schedules.noSchedules')}
+                <td colSpan={10}>
+                  <div className="table-empty-state" role="status">
+                    <span className="table-empty-mark" aria-hidden="true">MS</span>
+                    <span>{t('schedules.noSchedules')}</span>
+                  </div>
                 </td>
               </tr>
             ) : (
@@ -282,7 +300,7 @@ export default function SchedulesPage() {
                     </td>
                     <td className="px-3 py-2">
                       <span
-                        className={`px-2 py-0.5 rounded-full text-xs font-medium ${statusStyle[s.status] ?? 'bg-gray-100'}`}
+                        className={`status-pill ${statusStyle[s.status] ?? 'status-pill--draft'}`}
                       >
                         {statusKey[s.status] ? t(statusKey[s.status]) : s.status}
                       </span>
@@ -293,55 +311,34 @@ export default function SchedulesPage() {
                       )}
                     </td>
                     <td className="px-3 py-2">
-                      <div className="flex gap-2 items-center whitespace-nowrap">
-                        <button
-                          onClick={() => setViewing(s)}
-                          className="text-slate-600 hover:underline"
-                        >
-                          {t('schedules.viewDetails')}
-                        </button>
-                        {canModify(s) && (
-                          <button
-                            onClick={() => {
-                              setEditing(s)
-                              setShowForm(true)
-                            }}
-                            className="text-indigo-600 hover:underline"
-                          >
-                            {t('common.edit')}
-                          </button>
-                        )}
-                        {isOwnerOrAdmin(s) &&
+                      <ScheduleActionsSelect
+                        onView={() => setViewing(s)}
+                        onEdit={
+                          canModify(s)
+                            ? () => {
+                                setEditing(s)
+                                setShowForm(true)
+                              }
+                            : undefined
+                        }
+                        onSubmit={
+                          isOwnerOrAdmin(s) &&
                           (s.status === ScheduleStatus.Draft ||
                             s.status === ScheduleStatus.Rejected ||
-                            s.status === ScheduleStatus.ChangesRequested) && (
-                            <button
-                              onClick={() => handleSubmitForApproval(s.id)}
-                              className="text-green-600 hover:underline"
-                            >
-                              {t('schedules.submit')}
-                            </button>
-                          )}
-                        {isOwnerOrAdmin(s) &&
+                            s.status === ScheduleStatus.ChangesRequested)
+                            ? () => handleSubmitForApproval(s.id)
+                            : undefined
+                        }
+                        onWithdraw={
+                          isOwnerOrAdmin(s) &&
                           (s.status === ScheduleStatus.Draft ||
                             s.status === ScheduleStatus.Pending ||
-                            s.status === ScheduleStatus.ChangesRequested) && (
-                            <button
-                              onClick={() => handleWithdraw(s.id)}
-                              className="text-orange-600 hover:underline"
-                            >
-                              {t('schedules.withdraw')}
-                            </button>
-                          )}
-                        {canModify(s) && (
-                          <button
-                            onClick={() => handleDelete(s.id)}
-                            className="text-red-600 hover:underline"
-                          >
-                            {t('common.delete')}
-                          </button>
-                        )}
-                      </div>
+                            s.status === ScheduleStatus.ChangesRequested)
+                            ? () => handleWithdraw(s.id)
+                            : undefined
+                        }
+                        onDelete={canModify(s) ? () => handleDelete(s.id) : undefined}
+                      />
                     </td>
                   </tr>
                 )

@@ -37,13 +37,22 @@ import {
 
 type View = 'day' | 'week' | 'month'
 
-const statusColor: Record<number, string> = {
-  [ScheduleStatus.Draft]: 'bg-gray-200 text-slate-700',
-  [ScheduleStatus.Pending]: 'bg-yellow-200 text-yellow-900',
-  [ScheduleStatus.Approved]: 'bg-green-200 text-green-900',
-  [ScheduleStatus.Rejected]: 'bg-red-200 text-red-900',
-  [ScheduleStatus.Withdrawn]: 'bg-gray-300 text-slate-600',
-  [ScheduleStatus.ChangesRequested]: 'bg-orange-200 text-orange-900',
+const statusTone: Record<number, string> = {
+  [ScheduleStatus.Draft]: 'status-draft',
+  [ScheduleStatus.Pending]: 'status-pending',
+  [ScheduleStatus.Approved]: 'status-approved',
+  [ScheduleStatus.Rejected]: 'status-rejected',
+  [ScheduleStatus.Withdrawn]: 'status-withdrawn',
+  [ScheduleStatus.ChangesRequested]: 'status-changes',
+}
+
+const statusBadgeTone: Record<number, string> = {
+  [ScheduleStatus.Draft]: 'status-pill--draft',
+  [ScheduleStatus.Pending]: 'status-pill--pending',
+  [ScheduleStatus.Approved]: 'status-pill--approved',
+  [ScheduleStatus.Rejected]: 'status-pill--rejected',
+  [ScheduleStatus.Withdrawn]: 'status-pill--withdrawn',
+  [ScheduleStatus.ChangesRequested]: 'status-pill--changes',
 }
 
 const statusKey: Record<number, string> = {
@@ -69,10 +78,10 @@ function Chip({ s, compact }: { s: DailyScheduleEntryDto; compact?: boolean }) {
   const clock = ethiopianClock(new Date(s.startTime))
   return (
     <div
-      className={`rounded px-1.5 py-0.5 text-xs ${statusColor[s.status] ?? 'bg-gray-100'}`}
+      className={`calendar-event ${statusTone[s.status] ?? 'status-draft'}`}
       title={`${s.programTitle ?? ''} ${ethiopianRange(s.startTime, s.endTime)} | ${statusKey[s.status] ? t(statusKey[s.status]) : s.status} | R: ${reporters || '—'} C: ${cameramen || '—'}`}
     >
-      <span className="font-medium">{clock}</span>{' '}
+      <strong>{clock}</strong>{' '}
       {compact ? (
         <span className="truncate">{s.programTitle ?? `#${s.programId}`}</span>
       ) : (
@@ -206,62 +215,55 @@ export default function CalendarPage() {
     'border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white'
 
   return (
-    <div>
-      <div className="flex flex-wrap items-center gap-3 mb-4">
-        <h1 className="text-2xl font-semibold text-slate-900">
-          {t('pages.calendar')}
-        </h1>
-        <div className="flex rounded-md border border-gray-300 overflow-hidden">
-          {(['day', 'week', 'month'] as View[]).map((v) => (
-            <button
-              key={v}
-              onClick={() => setView(v)}
-              className={`px-3 py-1.5 text-sm capitalize ${
-                view === v
-                  ? 'bg-indigo-600 text-white'
-                  : 'bg-white text-slate-700 hover:bg-gray-100'
-              }`}
-            >
-              {t(`calendar.${v}`)}
+    <div className="calendar-page">
+      <div className="calendar-heading">
+        <div className="page-heading-copy">
+          <p className="page-eyebrow">{t('common.appName')}</p>
+          <h1>{t('pages.calendar')}</h1>
+          <p className="page-subtitle">{t('pages.calendarDescription')}</p>
+        </div>
+        <div className="calendar-toolbar">
+          <div className="calendar-view-toggle" role="group" aria-label={t('pages.calendar')}>
+            {(['day', 'week', 'month'] as View[]).map((v) => (
+              <button
+                key={v}
+                type="button"
+                onClick={() => setView(v)}
+                aria-pressed={view === v}
+                className={`calendar-view-button ${view === v ? 'is-active' : ''}`}
+              >
+                {t(`calendar.${v}`)}
+              </button>
+            ))}
+          </div>
+          <div className="calendar-date-nav">
+            <button type="button" onClick={() => navigate(-1)} aria-label={t('common.previous')}>
+              ‹
             </button>
-          ))}
+            <button type="button" onClick={() => setCursor(toEthiopic(new Date()))}>
+              {t('common.today')}
+            </button>
+            <button type="button" onClick={() => navigate(1)} aria-label={t('common.next')}>
+              ›
+            </button>
+          </div>
+          <span className="calendar-period-label">{periodLabel}</span>
+          {view === 'day' && (
+            <Link
+              to={`/print/schedule?date=${toDateInput(cursor)}`}
+              target="_blank"
+              className="app-button app-button--secondary"
+            >
+              {t('calendar.printReport')}
+            </Link>
+          )}
         </div>
-        <div className="flex items-center gap-1">
-          <button
-            onClick={() => navigate(-1)}
-            className="px-2 py-1 border border-gray-300 rounded text-sm"
-          >
-            ‹
-          </button>
-          <button
-            onClick={() => setCursor(toEthiopic(new Date()))}
-            className="px-3 py-1 border border-gray-300 rounded text-sm"
-          >
-            {t('common.today')}
-          </button>
-          <button
-            onClick={() => navigate(1)}
-            className="px-2 py-1 border border-gray-300 rounded text-sm"
-          >
-            ›
-          </button>
-        </div>
-        <span className="text-sm font-medium text-slate-700">{periodLabel}</span>
-        {view === 'day' && (
-          <Link
-            to={`/print/schedule?date=${toDateInput(cursor)}`}
-            target="_blank"
-            className="ml-auto px-3 py-1.5 bg-gray-800 text-white text-sm rounded-md hover:bg-gray-900"
-          >
-            {t('calendar.printReport')}
-          </Link>
-        )}
       </div>
 
-      {/* Filters */}
-      <div className="flex flex-wrap gap-2 mb-4">
+      <div className="calendar-filters surface-card">
         <select
           value={fProgram}
+          aria-label={t('calendar.filterProgram')}
           onChange={(e) => setFProgram(e.target.value)}
           className={selectCls}
         >
@@ -274,6 +276,7 @@ export default function CalendarPage() {
         </select>
         <select
           value={fLocation}
+          aria-label={t('calendar.filterLocation')}
           onChange={(e) => setFLocation(e.target.value)}
           className={selectCls}
         >
@@ -286,6 +289,7 @@ export default function CalendarPage() {
         </select>
         <select
           value={fReporter}
+          aria-label={t('calendar.filterReporter')}
           onChange={(e) => setFReporter(e.target.value)}
           className={selectCls}
         >
@@ -298,6 +302,7 @@ export default function CalendarPage() {
         </select>
         <select
           value={fCameraman}
+          aria-label={t('calendar.filterCameraman')}
           onChange={(e) => setFCameraman(e.target.value)}
           className={selectCls}
         >
@@ -310,6 +315,7 @@ export default function CalendarPage() {
         </select>
         <select
           value={fStatus}
+          aria-label={t('calendar.filterStatus')}
           onChange={(e) => setFStatus(e.target.value)}
           className={selectCls}
         >
@@ -383,27 +389,22 @@ export default function CalendarPage() {
         </select>
       </div>
 
-      {error && (
-        <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-md">
-          {error}
-        </div>
-      )}
+      {error && <div role="alert" className="app-alert app-alert--error">{error}</div>}
 
       {loading ? (
-        <div className="text-slate-500">{t('common.loading')}</div>
+        <div className="calendar-loading">{t('common.loading')}</div>
       ) : view === 'day' ? (
         <DayView schedules={onDate(cursor)} />
       ) : view === 'week' ? (
-        <div className="grid grid-cols-7 gap-2">
+        <div className="calendar-week-scroll">
+          <div className="calendar-week-grid">
           {weekDays.map((d) => (
             <Link
               key={ecLabelShort(d)}
               to={`/schedule/day/${ecPathParam(d)}`}
-              className="bg-white border border-slate-200 rounded-xl shadow-sm p-2 min-h-40 block hover:border-blue-300 hover:shadow-sm"
+              className="calendar-week-card"
             >
-              <div
-                className={`text-sm font-medium mb-2 ${isToday(d) ? 'text-indigo-600' : 'text-slate-600'}`}
-              >
+              <div className={`calendar-week-card-title ${isToday(d) ? 'is-today' : ''}`}>
                 {weekdaysShort[ecWeekdayIndex(d)]} {d.day}{' '}
                 {ecMonthNames[d.month - 1]}
                 {d.year !== cursor.year ? ` ${d.year}` : ''}
@@ -415,49 +416,42 @@ export default function CalendarPage() {
               </div>
             </Link>
           ))}
+          </div>
         </div>
       ) : (
-        <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
-          <div className="grid grid-cols-7 border-b border-gray-200">
+        <div className="surface-card calendar-month-scroll">
+          <div className="calendar-weekdays">
             {weekdaysShort.map((d) => (
               <div
                 key={d}
-                className="px-2 py-1.5 text-xs font-medium text-slate-500 bg-gray-50"
+                className="calendar-weekday"
               >
                 {d}
               </div>
             ))}
           </div>
-          <div className="grid grid-cols-7">
+          <div className="calendar-month-grid">
             {monthCells.map((ec, i) => {
               const items = ec ? onDate(ec) : []
               return (
                 <Link
                   key={ec ? ecLabelShort(ec) : `blank-${i}`}
                   to={ec ? `/schedule/day/${ecPathParam(ec)}` : '#'}
-                  className={`border-b border-r border-gray-100 p-1.5 min-h-24 block ${
-                    ec
-                      ? 'bg-white hover:bg-blue-50'
-                      : 'bg-gray-50 pointer-events-none'
-                  }`}
+                  className={`calendar-day-cell ${ec ? '' : 'is-empty'}`}
                 >
                   {ec && (
                     <>
                       <div
-                        className={`text-xs mb-1 ${
-                          isToday(ec)
-                            ? 'font-bold text-indigo-600'
-                            : 'text-slate-700'
-                        }`}
+                        className={`calendar-day-number ${isToday(ec) ? 'is-today' : ''}`}
                       >
                         {ec.day}
                       </div>
-                      <div className="space-y-0.5">
+                      <div className="calendar-events">
                         {items.slice(0, 4).map((s) => (
                           <Chip key={s.id} s={s} compact />
                         ))}
                         {items.length > 4 && (
-                          <div className="text-xs text-slate-500">
+                          <div className="calendar-more-count">
                             +{items.length - 4} {t('calendar.more')}
                           </div>
                         )}
@@ -472,10 +466,10 @@ export default function CalendarPage() {
       )}
 
       {/* Legend */}
-      <div className="flex flex-wrap gap-3 mt-4 text-xs text-slate-600">
-        {Object.entries(statusColor).map(([v, c]) => (
-          <span key={v} className="flex items-center gap-1">
-            <span className={`inline-block w-3 h-3 rounded ${c}`} />
+      <div className="status-legend">
+        {Object.keys(statusKey).map((v) => (
+          <span key={v} className="status-legend-item">
+            <span className={`status-legend-dot ${statusTone[Number(v)]}`} />
             {t(statusKey[Number(v)])}
           </span>
         ))}
@@ -497,8 +491,8 @@ function DayView({ schedules }: { schedules: DailyScheduleEntryDto[] }) {
     t('schedules.status'),
   ]
   return (
-    <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-x-auto">
-      <table className="w-full text-sm">
+    <div className="surface-card calendar-day-table">
+      <table className="data-table">
         <thead className="bg-slate-50 border-b border-slate-200">
           <tr>
             {headers.map(
@@ -516,8 +510,11 @@ function DayView({ schedules }: { schedules: DailyScheduleEntryDto[] }) {
         <tbody>
           {schedules.length === 0 ? (
             <tr>
-              <td colSpan={8} className="px-4 py-6 text-center text-slate-500">
-                {t('calendar.noSchedulesDay')}
+              <td colSpan={8}>
+                <div className="table-empty-state" role="status">
+                  <span className="table-empty-mark" aria-hidden="true">MS</span>
+                  <span>{t('calendar.noSchedulesDay')}</span>
+                </div>
               </td>
             </tr>
           ) : (
@@ -543,9 +540,7 @@ function DayView({ schedules }: { schedules: DailyScheduleEntryDto[] }) {
                   <td className="px-3 py-2 text-slate-800">{reporters || '—'}</td>
                   <td className="px-3 py-2 text-slate-800">{cameramen || '—'}</td>
                   <td className="px-3 py-2">
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-xs font-medium ${statusColor[s.status] ?? 'bg-gray-100'}`}
-                    >
+                    <span className={`status-pill ${statusBadgeTone[s.status] ?? 'status-pill--draft'}`}>
                       {statusKey[s.status] ? t(statusKey[s.status]) : s.status}
                     </span>
                   </td>

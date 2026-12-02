@@ -1,6 +1,5 @@
-const BASE_URL =
-  (import.meta.env.VITE_API_URL as string | undefined) ??
-  'http://localhost:5003/api'
+const API_URL = import.meta.env.VITE_API_URL?.replace(/\/+$/, '')
+const BASE_URL = API_URL || (import.meta.env.DEV ? 'http://localhost:5003/api' : '/api')
 
 export const getToken = () => localStorage.getItem('ms_token')
 export const setToken = (token: string | null) => {

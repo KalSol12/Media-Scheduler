@@ -176,19 +176,23 @@ export default function ApprovalsPage() {
   }
 
   return (
-    <div>
-      <h1 className="text-2xl font-semibold text-slate-900 mb-4">
-        {t('pages.approvals')}
-      </h1>
+    <div className="page-stack approvals-page">
+      <div className="page-heading">
+        <div className="page-heading-copy">
+          <p className="page-eyebrow">{t('nav.management')}</p>
+          <h1>{t('pages.approvals')}</h1>
+          <p className="page-subtitle">{t('approvals.pendingCount', { count: pending.length })}</p>
+        </div>
+      </div>
 
       {error && (
-        <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-md whitespace-pre-line">
+        <div role="alert" className="app-alert app-alert--error whitespace-pre-line">
           {error}
         </div>
       )}
 
-      <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-x-auto">
-        <table className="w-full text-sm">
+      <div className="surface-card table-scroll">
+        <table className="data-table approvals-table">
           <thead className="bg-slate-50 border-b border-slate-200">
             <tr>
               <th className="text-left px-3 py-2 font-medium text-slate-600">#</th>
@@ -212,8 +216,11 @@ export default function ApprovalsPage() {
               </tr>
             ) : pending.length === 0 ? (
               <tr>
-                <td colSpan={10} className="px-4 py-6 text-center text-slate-500">
-                  {t('approvals.noPending')}
+                <td colSpan={10}>
+                  <div className="table-empty-state" role="status">
+                    <span className="table-empty-mark" aria-hidden="true">MS</span>
+                    <span>{t('approvals.noPending')}</span>
+                  </div>
                 </td>
               </tr>
             ) : (
@@ -270,7 +277,7 @@ export default function ApprovalsPage() {
                           <button
                             onClick={() => saveCameramen(s)}
                             disabled={assigningId === s.id}
-                            className="px-2 py-1 bg-indigo-600 text-white text-xs rounded-md hover:bg-indigo-500 disabled:opacity-50"
+                            className="app-button app-button--primary app-button--small"
                           >
                             {assigningId === s.id
                               ? '…'
@@ -314,7 +321,7 @@ export default function ApprovalsPage() {
                           <button
                             onClick={() => decide(s.id)}
                             disabled={savingId === s.id}
-                            className="px-3 py-1.5 bg-emerald-600 text-white text-sm rounded-md hover:bg-emerald-500 disabled:opacity-50"
+                            className="app-button app-button--primary app-button--small"
                           >
                             {savingId === s.id ? '…' : t('common.save')}
                           </button>

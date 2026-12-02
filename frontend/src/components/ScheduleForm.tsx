@@ -236,12 +236,23 @@ export default function ScheduleForm({
   }
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="mb-6 p-4 bg-white border border-slate-200 rounded-xl shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
-    >
+    <form onSubmit={handleSubmit} className="schedule-form surface-card">
+      <div className="schedule-form-heading">
+        <div>
+          <p className="page-eyebrow">{t('common.appName')}</p>
+          <h2>{initial ? t('schedules.editSchedule') : t('schedules.newSchedule')}</h2>
+        </div>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="schedule-form-close"
+          aria-label={t('common.close')}
+        >
+          ×
+        </button>
+      </div>
       {error && (
-        <div className="sm:col-span-2 lg:col-span-3 p-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-md whitespace-pre-line">
+        <div role="alert" className="sm:col-span-2 lg:col-span-3 app-alert app-alert--error whitespace-pre-line">
           {error}
         </div>
       )}
@@ -382,7 +393,7 @@ export default function ScheduleForm({
         <button
           type="submit"
           disabled={saving}
-          className="px-4 py-2 bg-emerald-600 text-white text-sm font-medium rounded-lg hover:bg-emerald-500 shadow-sm transition-colors disabled:opacity-50"
+          className="app-button app-button--primary"
         >
           {saving
             ? t('common.saving')
@@ -393,7 +404,7 @@ export default function ScheduleForm({
         <button
           type="button"
           onClick={onCancel}
-          className="px-4 py-2 bg-slate-200 text-slate-700 text-sm font-medium rounded-lg hover:bg-slate-300 transition-colors"
+          className="app-button app-button--secondary"
         >
           {t('common.cancel')}
         </button>

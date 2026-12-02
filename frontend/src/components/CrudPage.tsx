@@ -134,7 +134,7 @@ export default function CrudPage<T extends { id: number }>({
   }
 
   const handleDelete = async (id: number) => {
-    if (!window.confirm('Delete this record?')) return
+    if (!window.confirm(t('crud.confirmDelete'))) return
     try {
       await remove(id)
       await refresh()
@@ -147,19 +147,21 @@ export default function CrudPage<T extends { id: number }>({
   const colCount = (columns?.length ?? tableFields.length) + 1
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-4">
-        <h1 className="text-2xl font-semibold text-slate-900">{title}</h1>
-        <button
-          onClick={startCreate}
-          className="px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-500 shadow-sm transition-colors"
-        >
+    <div className="page-stack crud-page">
+      <div className="page-heading">
+        <div className="page-heading-copy">
+          <p className="page-eyebrow">{t('nav.management')}</p>
+          <h1>{title}</h1>
+          <p className="page-subtitle">{t('crud.recordsCount', { count: rows.length })}</p>
+        </div>
+        <button onClick={startCreate} className="app-button app-button--primary">
+          <span aria-hidden="true">+</span>
           {t('crud.addNew')}
         </button>
       </div>
 
       {error && (
-        <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-md">
+        <div role="alert" className="app-alert app-alert--error">
           {error}
         </div>
       )}
@@ -167,7 +169,7 @@ export default function CrudPage<T extends { id: number }>({
       {showForm && (
         <form
           onSubmit={handleSubmit}
-          className="mb-6 p-4 bg-white border border-slate-200 rounded-xl shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
+          className="crud-form surface-card"
         >
           {fields.map((f) => (
             <label key={f.key} className="block text-sm">
@@ -217,7 +219,7 @@ export default function CrudPage<T extends { id: number }>({
             <button
               type="submit"
               disabled={saving}
-              className="px-4 py-2 bg-emerald-600 text-white text-sm font-medium rounded-lg hover:bg-emerald-500 shadow-sm transition-colors disabled:opacity-50"
+              className="app-button app-button--primary"
             >
               {saving ? t('common.saving') : editing ? t('common.update') : t('common.create')}
             </button>
@@ -227,7 +229,7 @@ export default function CrudPage<T extends { id: number }>({
                 setShowForm(false)
                 setEditing(null)
               }}
-              className="px-4 py-2 bg-slate-200 text-slate-700 text-sm font-medium rounded-lg hover:bg-slate-300 transition-colors"
+              className="app-button app-button--secondary"
             >
               {t('common.cancel')}
             </button>
@@ -235,8 +237,8 @@ export default function CrudPage<T extends { id: number }>({
         </form>
       )}
 
-      <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
-        <table className="w-full text-sm">
+      <div className="surface-card table-scroll">
+        <table className="data-table">
           <thead className="bg-slate-50 border-b border-slate-200">
             <tr>
               {columns ? (
@@ -275,11 +277,11 @@ export default function CrudPage<T extends { id: number }>({
               </tr>
             ) : rows.length === 0 ? (
               <tr>
-                <td
-                  colSpan={colCount}
-                  className="px-4 py-6 text-center text-slate-500"
-                >
-                  {t('crud.noRecords')}
+                <td colSpan={colCount}>
+                  <div className="table-empty-state" role="status">
+                    <span className="table-empty-mark" aria-hidden="true">MS</span>
+                    <span>{t('crud.noRecords')}</span>
+                  </div>
                 </td>
               </tr>
             ) : (
@@ -309,14 +311,14 @@ export default function CrudPage<T extends { id: number }>({
                       {update && (
                         <button
                           onClick={() => startEdit(row)}
-                          className="text-indigo-600 hover:text-indigo-500 font-medium"
+                          className="table-action"
                         >
                           {t('common.edit')}
                         </button>
                       )}
                       <button
                         onClick={() => handleDelete(row.id)}
-                        className="text-red-600 hover:text-red-500 font-medium"
+                          className="table-action table-action--danger"
                       >
                         {t('common.delete')}
                       </button>
