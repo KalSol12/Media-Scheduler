@@ -68,9 +68,21 @@ if (corsOrigins.Length == 0)
 
 builder.Services.AddCors(options =>
     options.AddDefaultPolicy(policy =>
-        policy.WithOrigins(corsOrigins)
-            .AllowAnyHeader()
-            .AllowAnyMethod()));
+    {
+        if (builder.Environment.IsDevelopment())
+        {
+            // Dev: allow configured origins plus any loopback origin so Vite
+            // works on any port (5173, 5174, ...).
+            policy.SetIsOriginAllowed(origin =>
+                corsOrigins.Contains(origin, StringComparer.OrdinalIgnoreCase) ||
+                (Uri.TryCreate(origin, UriKind.Absolute, out var uri) && uri.IsLoopback));
+        }
+        else
+        {
+            policy.WithOrigins(corsOrigins);
+        }
+        policy.AllowAnyHeader().AllowAnyMethod();
+    }));
 
 var app = builder.Build();
 
