@@ -228,6 +228,7 @@ export default function ApprovalsPage() {
                 const reporters = reporterNames(s)
                 const cameramen = cameramanNames(s)
                 const d = decisions[s.id] ?? { decision: '', comments: '' }
+                const scheduleLabel = s.programTitle || `#${s.programId}`
                 return (
                   <tr key={s.id} className="border-b border-gray-100 align-top">
                     <td className="px-3 py-2 text-slate-800">{idx + 1}</td>
@@ -297,7 +298,14 @@ export default function ApprovalsPage() {
                     <td className="px-3 py-2">
                       <div className="flex flex-col gap-2 min-w-[220px]">
                         <div className="flex gap-2">
+                          <label
+                            className="sr-only"
+                            htmlFor={`approval-decision-${s.id}`}
+                          >
+                            {t('approvals.decisionForSchedule', { program: scheduleLabel })}
+                          </label>
                           <select
+                            id={`approval-decision-${s.id}`}
                             value={d.decision}
                             onChange={(e) =>
                               setDecisions({
@@ -326,7 +334,14 @@ export default function ApprovalsPage() {
                             {savingId === s.id ? '…' : t('common.save')}
                           </button>
                         </div>
+                        <label
+                          className="sr-only"
+                          htmlFor={`approval-comments-${s.id}`}
+                        >
+                          {t('approvals.commentsForSchedule', { program: scheduleLabel })}
+                        </label>
                         <input
+                          id={`approval-comments-${s.id}`}
                           type="text"
                           placeholder={t('approvals.commentsPlaceholder')}
                           value={d.comments}
