@@ -123,6 +123,7 @@
     "noReportersAvailable": "No active reporters available",
     "noCameramenAvailable": "No active cameramen available",
     "selectedCount": "{{count}} selected",
+    "personnelSyncFailed": "Schedule saved, but some personnel assignments failed:\n{{details}}",
     "selectPlaceholder": "Select…",
     "confirmDelete": "Delete this schedule?",
     "confirmWithdraw": "Withdraw this schedule?",

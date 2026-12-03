@@ -123,6 +123,7 @@
     "noReportersAvailable": "ምንም ንቁ ጋዜጠኞች የሉም",
     "noCameramenAvailable": "ምንም ንቁ ካሜራማኖች የሉም",
     "selectedCount": "{{count}} ተመርጠዋል",
+    "personnelSyncFailed": "መርሐግቡር ተቀምጧል፣ ግን አንዳንድ የሰው ሀይል ምደባዎች አልተሳኩም:\n{{details}}",
     "selectPlaceholder": "ምረጥ…",
     "confirmDelete": "ይህን መርሐግብር ይሰርዛል?",
     "confirmWithdraw": "ይህን መርሐግብር ይመልሳል?",

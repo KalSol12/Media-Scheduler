@@ -2,13 +2,10 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   createSchedule,
-  createSchedulePersonnel,
-  deleteSchedulePersonnel,
   getEmployees,
   getLocations,
   getPrograms,
   getRoleAssignments,
-  getSchedulePersonnel,
   updateSchedule,
 } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
@@ -155,27 +152,9 @@ export default function ScheduleForm({
         setSaving(false)
         return
       }
-      const payload = {
-        programId: Number(form.programId),
-        locationId: Number(form.locationId),
-        startTime: startLocal.toISOString(),
-        endTime: endLocal.toISOString(),
-        status: Number(form.status),
-        workContent: form.workContent || null,
-        ethiopianDate: ethiopianDate(startLocal),
-        preparedBy: form.preparedBy || user?.fullName || null,
-      }
-      let scheduleId: number
-      if (editingId !== null) {
-        await updateSchedule(editingId, { id: editingId, ...payload })
-        scheduleId = editingId
-      } else {
-        const created = await createSchedule(payload)
-        scheduleId = created.id
-      }
-
-      // Build the personnel set from the role-scoped selections. Only active
-      // role assignments are used — the backend re-validates everything.
+      // Resolve personnel selections to active role assignments BEFORE
+      // saving — the backend validates conflicts and writes everything in
+      // one transaction, so a bad assignment rejects the whole save.
       const selections = [
         ...form.reporters.map((employeeId) => ({
           employeeId,
@@ -188,23 +167,8 @@ export default function ScheduleForm({
             }))
           : []),
       ]
-
-      // On edit, remove existing personnel rows before re-adding the new set.
-      // Cameramen are admin-assigned during review and must be preserved when
-      // the editor is not an admin.
-      if (editingId !== null) {
-        const existing = await getSchedulePersonnel()
-        for (const sp of existing.filter((p) => p.scheduleId === scheduleId)) {
-          const isCameraman =
-            sp.employeeRoleAssignmentId != null &&
-            roleAssignments.find(
-              (r) => r.id === sp.employeeRoleAssignmentId,
-            )?.role === PersonnelRole.Cameraman
-          if (!showCameramen && isCameraman) continue
-          await deleteSchedulePersonnel(sp.id)
-        }
-      }
-
+      const personnelRoleAssignmentIds: number[] = []
+      const missingPersonnel: string[] = []
       for (const p of selections) {
         const employeeId = Number(p.employeeId)
         const ra = roleAssignments.find(
@@ -215,16 +179,34 @@ export default function ScheduleForm({
         )
         if (!ra) {
           const emp = employees.find((e) => e.id === employeeId)
-          setError(
-            `${emp?.fullName ?? `Employee #${employeeId}`} does not have an active ${p.role === PersonnelRole.Reporter ? 'Reporter' : 'Cameraman'} role assignment`,
+          missingPersonnel.push(
+            `${emp?.fullName ?? `Employee #${employeeId}`} (${p.role === PersonnelRole.Reporter ? 'Reporter' : 'Cameraman'})`,
           )
-          setSaving(false)
-          return
+          continue
         }
-        await createSchedulePersonnel({
-          scheduleId,
-          employeeRoleAssignmentId: ra.id,
-        })
+        personnelRoleAssignmentIds.push(ra.id)
+      }
+      if (missingPersonnel.length > 0) {
+        setError(missingPersonnel.join('\n'))
+        setSaving(false)
+        return
+      }
+
+      const payload = {
+        programId: Number(form.programId),
+        locationId: Number(form.locationId),
+        startTime: startLocal.toISOString(),
+        endTime: endLocal.toISOString(),
+        status: Number(form.status),
+        workContent: form.workContent || null,
+        ethiopianDate: ethiopianDate(startLocal),
+        preparedBy: form.preparedBy || user?.fullName || null,
+        personnelRoleAssignmentIds,
+      }
+      if (editingId !== null) {
+        await updateSchedule(editingId, { id: editingId, ...payload })
+      } else {
+        await createSchedule(payload)
       }
 
       await onSaved()
