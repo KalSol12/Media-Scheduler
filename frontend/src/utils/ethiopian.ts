@@ -32,7 +32,7 @@ export interface EcTime {
   period: 'AM' | 'PM'
 }
 
-export const isEcLeapYear = (ecYear: number) => ecYear % 4 === 0
+export const isEcLeapYear = (ecYear: number) => ecYear % 4 === 3
 
 export function ecDaysInMonth(ecYear: number, ecMonth: number): number {
   if (ecMonth === 13) return isEcLeapYear(ecYear) ? 6 : 5
@@ -57,7 +57,7 @@ function toJdn(y: number, m: number, d: number): number {
 }
 
 function meskerem1Jdn(ecYear: number): number {
-  return EC_EPOCH_JDN + 365 * (ecYear - 1) + Math.floor((ecYear - 1) / 4)
+  return EC_EPOCH_JDN + 365 * (ecYear - 1) + Math.floor(ecYear / 4)
 }
 
 function jdnToGregorian(jdn: number): { y: number; m: number; d: number } {

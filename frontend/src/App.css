@@ -498,10 +498,10 @@
 .summary-card {
   position: relative;
   min-width: 0;
-  padding: 19px 20px;
+  padding: 10px 14px;
   background: #fff;
   border: 1px solid var(--app-line);
-  border-radius: 16px;
+  border-radius: 12px;
   box-shadow: 0 5px 18px rgb(20 34 56 / 0.035);
 }
 
@@ -523,18 +523,19 @@
   display: block;
   padding-right: 15px;
   color: var(--app-muted);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 620;
 }
 
 .summary-value {
-  display: block;
-  margin-top: 9px;
+  display: inline-block;
+  margin-top: 3px;
+  margin-left: 8px;
   color: var(--app-ink);
-  font-size: 28px;
+  font-size: 18px;
   font-weight: 750;
-  letter-spacing: -0.05em;
-  line-height: 1;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
 }
 
 .filter-toolbar {
@@ -586,7 +587,7 @@
 }
 
 .page-heading-actions { display: flex; align-items: center; gap: 9px; }
-.page-back-link { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 10px; color: #6b6dd2; font-size: 11px; font-weight: 650; text-decoration: none; }
+.page-back-link { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 10px; padding: 0; border: none; background: none; color: #6b6dd2; font-family: inherit; font-size: 11px; font-weight: 650; text-decoration: none; cursor: pointer; }
 .page-back-link:hover { color: #4142b1; }
 
 .filter-checkbox {

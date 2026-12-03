@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   closeDate,
   deleteSchedule,
@@ -45,6 +45,7 @@ const statusStyle: Record<number, string> = {
 
 export default function DaySchedulePage() {
   const { ymd } = useParams<{ ymd: string }>()
+  const navigate = useNavigate()
   const day = ymd ? parseEcPathParam(ymd) : null
   const { user, isAdmin } = useAuth()
   const { t } = useTranslation()
@@ -65,6 +66,8 @@ export default function DaySchedulePage() {
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState<DailyScheduleEntryDto | null>(null)
   const [viewing, setViewing] = useState<DailyScheduleEntryDto | null>(null)
+  const [statusFilter, setStatusFilter] = useState<number | null>(null)
+  const [mineOnly, setMineOnly] = useState(false)
 
   const refresh = useCallback(async () => {
     if (!day) return
@@ -153,7 +156,11 @@ export default function DaySchedulePage() {
     }
   }
 
-  const daySchedules = dayEntries
+  const daySchedules = dayEntries.filter(
+    (s) =>
+      (statusFilter === null || s.status === statusFilter) &&
+      (!mineOnly || s.ownerUserId === user?.id),
+  )
 
   // Summary: total entries + count per status
   const statusCounts = daySchedules.reduce<Record<number, number>>(
@@ -179,9 +186,13 @@ export default function DaySchedulePage() {
     <div className="page-stack day-schedule-page">
       <div className="page-heading">
         <div className="page-heading-copy">
-          <Link to="/calendar" className="page-back-link">
-            ← {t('pages.calendar')}
-          </Link>
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            className="page-back-link"
+          >
+            ← {t('common.back')}
+          </button>
           <p className="page-eyebrow">{t('common.appName')}</p>
           <h1>{weekdaysFull[ecWeekdayIndex(day)]}, {ecLabel(day)}</h1>
           {isClosed && (
@@ -238,6 +249,36 @@ export default function DaySchedulePage() {
           })}
         </div>
       )}
+
+      <div className="filter-toolbar schedule-filters">
+        <button
+          onClick={() => setStatusFilter(null)}
+          aria-pressed={statusFilter === null}
+          className={`filter-chip ${statusFilter === null ? 'is-active' : ''}`}
+        >
+          {t('common.all')}
+        </button>
+        {Object.keys(statusKey).map((v) => (
+          <button
+            key={v}
+            onClick={() =>
+              setStatusFilter(statusFilter === Number(v) ? null : Number(v))
+            }
+            aria-pressed={statusFilter === Number(v)}
+            className={`filter-chip ${statusFilter === Number(v) ? 'is-active' : ''}`}
+          >
+            {t(statusKey[Number(v)])}
+          </button>
+        ))}
+        <label className="filter-checkbox">
+          <input
+            type="checkbox"
+            checked={mineOnly}
+            onChange={(e) => setMineOnly(e.target.checked)}
+          />
+          {t('schedules.mySchedulesOnly')}
+        </label>
+      </div>
 
       {error && <div role="alert" className="app-alert app-alert--error">{error}</div>}
 

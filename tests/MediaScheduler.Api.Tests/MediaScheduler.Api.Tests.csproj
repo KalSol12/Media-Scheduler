@@ -20,7 +20,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\backend\MediaScheduler.Api\MediaScheduler.Api.csproj" />
+    <ProjectReference Include="..\..\backend\MediaScheduler.Api.csproj" />
   </ItemGroup>
 
 </Project>

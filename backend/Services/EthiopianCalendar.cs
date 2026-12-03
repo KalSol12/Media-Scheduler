@@ -16,8 +16,8 @@ public static class EthiopianCalendar
         "Megabit", "Miyazya", "Ginbot", "Sene", "Hamle", "Nehase", "Pagume"
     };
 
-    // Leap years are every year divisible by 4 (e.g. 2012, 2016, 2020)
-    public static bool IsLeapYear(int ecYear) => ecYear % 4 == 0;
+    // Leap years are every year congruent to 3 mod 4 (e.g. 2019, 2023, 2027)
+    public static bool IsLeapYear(int ecYear) => ecYear % 4 == 3;
 
     public static int DaysInYear(int ecYear) => IsLeapYear(ecYear) ? 366 : 365;
 
@@ -36,7 +36,7 @@ public static class EthiopianCalendar
 
     // JDN of 1 Meskerem of the given EC year
     private static long Meskerem1Jdn(int ecYear)
-        => EcEpochJdn + 365L * (ecYear - 1) + (ecYear - 1) / 4;
+        => EcEpochJdn + 365L * (ecYear - 1) + ecYear / 4;
 
     /// <summary>Convert a Gregorian date to (ecYear, ecMonth, ecDay).</summary>
     public static (int Year, int Month, int Day) ToEthiopic(DateTime gregorian)

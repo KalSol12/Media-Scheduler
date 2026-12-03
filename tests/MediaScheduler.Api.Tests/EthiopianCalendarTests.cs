@@ -8,16 +8,24 @@ public class EthiopianCalendarTests
     // ---- Ethiopian calendar ----
 
     [Fact]
-    public void Meskerem1_2012_Is_Sept11_2019()
+    public void Meskerem1_2012_Is_Sept12_2019()
+    {
+        // EC 2011 is a leap year (2011 % 4 == 3), so ENY 2012 starts Sept 12
+        var (y, m, d) = EthiopianCalendar.ToEthiopic(new DateTime(2019, 9, 12));
+        Assert.Equal((2012, 1, 1), (y, m, d));
+    }
+
+    [Fact]
+    public void Pagume6_2011_Is_Sept11_2019()
     {
         var (y, m, d) = EthiopianCalendar.ToEthiopic(new DateTime(2019, 9, 11));
-        Assert.Equal((2012, 1, 1), (y, m, d));
+        Assert.Equal((2011, 13, 6), (y, m, d));
     }
 
     [Fact]
     public void DayBefore_NewYear_Is_Pagume5_2011()
     {
-        // 2011 EC is not a leap year -> Pagume has 5 days
+        // 2011 EC is a leap year -> Pagume has 6 days
         var (y, m, d) = EthiopianCalendar.ToEthiopic(new DateTime(2019, 9, 10));
         Assert.Equal((2011, 13, 5), (y, m, d));
     }
@@ -39,18 +47,31 @@ public class EthiopianCalendarTests
     }
 
     [Fact]
+    public void Meskerem1_2020_Is_Sept12_2027()
+    {
+        // EC 2019 is a leap year, so ENY 2020 starts Sept 12, not Sept 11
+        var (y, m, d) = EthiopianCalendar.ToEthiopic(new DateTime(2027, 9, 12));
+        Assert.Equal((2020, 1, 1), (y, m, d));
+    }
+
+    [Fact]
     public void MidYear_Date_Converts_Correctly()
     {
-        // 1 Tikimt 2012 = 11 October 2019
-        var (y, m, d) = EthiopianCalendar.ToEthiopic(new DateTime(2019, 10, 11));
+        // 1 Tikimt 2012 = 12 October 2019
+        var (y, m, d) = EthiopianCalendar.ToEthiopic(new DateTime(2019, 10, 12));
         Assert.Equal((2012, 2, 1), (y, m, d));
     }
 
     [Fact]
     public void LeapYear_Pagume_Has_Six_Days()
     {
-        Assert.Equal(6, EthiopianCalendar.DaysInMonth(2012, 13));
-        Assert.Equal(5, EthiopianCalendar.DaysInMonth(2011, 13)); // not divisible by 4
+        // Leap years are ecYear % 4 == 3
+        Assert.Equal(6, EthiopianCalendar.DaysInMonth(2011, 13));
+        Assert.Equal(6, EthiopianCalendar.DaysInMonth(2015, 13));
+        Assert.Equal(6, EthiopianCalendar.DaysInMonth(2019, 13));
+        Assert.Equal(6, EthiopianCalendar.DaysInMonth(2023, 13));
+        Assert.Equal(5, EthiopianCalendar.DaysInMonth(2012, 13));
+        Assert.Equal(5, EthiopianCalendar.DaysInMonth(2020, 13));
     }
 
     // ---- Ethiopian clock (day starts 06:00 local = 12:00 ethio) ----

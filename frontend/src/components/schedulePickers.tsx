@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Employee } from '../api/types'
 import {
@@ -56,6 +57,90 @@ export function PersonnelPicker({
           </label>
         )
       })}
+    </div>
+  )
+}
+
+export function MultiSelectDropdown({
+  employees,
+  selected,
+  onChange,
+  placeholder,
+  emptyText,
+  disabled,
+}: {
+  employees: Employee[]
+  selected: string[]
+  onChange: (ids: string[]) => void
+  placeholder: string
+  emptyText: string
+  disabled?: boolean
+}) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const [pos, setPos] = useState<{ top: number; left: number; width: number } | null>(null)
+  const wrapRef = useRef<HTMLDivElement>(null)
+  const btnRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const update = () => {
+      const r = btnRef.current?.getBoundingClientRect()
+      if (r) setPos({ top: r.bottom + 4, left: r.left, width: r.width })
+    }
+    update()
+    const onDown = (e: MouseEvent) => {
+      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    const onScroll = () => setOpen(false)
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    window.addEventListener('scroll', onScroll, true)
+    window.addEventListener('resize', onScroll)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+      window.removeEventListener('scroll', onScroll, true)
+      window.removeEventListener('resize', onScroll)
+    }
+  }, [open])
+
+  const label =
+    selected.length === 0
+      ? placeholder
+      : t('approvals.selectedCount', { count: selected.length })
+
+  return (
+    <div ref={wrapRef} className="relative">
+      <button
+        ref={btnRef}
+        type="button"
+        disabled={disabled}
+        onClick={() => setOpen((o) => !o)}
+        className={`${selectCls} flex items-center justify-between gap-2 text-left ${
+          selected.length === 0 ? 'text-slate-400' : 'text-slate-800'
+        }`}
+        aria-expanded={open}
+      >
+        <span className="truncate">{label}</span>
+        <span aria-hidden="true" className="text-slate-400">▾</span>
+      </button>
+      {open && pos && (
+        <div
+          className="fixed z-50 rounded-lg border border-slate-200 bg-white shadow-lg"
+          style={{ top: pos.top, left: pos.left, width: pos.width }}
+        >
+          <PersonnelPicker
+            employees={employees}
+            selected={selected}
+            onChange={onChange}
+            emptyText={emptyText}
+          />
+        </div>
+      )}
     </div>
   )
 }

@@ -26,7 +26,7 @@ public class ConflictDetectionTests
         ctx.Locations.Add(loc);
         await ctx.SaveChangesAsync();
 
-        var s = new Schedule
+        var s = new DailyScheduleEntry
         {
             ProgramId = 1,
             LocationId = loc.Id,
@@ -35,12 +35,12 @@ public class ConflictDetectionTests
             Status = status,
             PreparedBy = "Test"
         };
-        ctx.Schedules.Add(s);
+        ctx.DailyScheduleEntries.Add(s);
         await ctx.SaveChangesAsync();
         return (loc.Id, s.Id);
     }
 
-    private static Schedule Requested(int locationId, DateTime start, DateTime end)
+    private static DailyScheduleEntry Requested(int locationId, DateTime start, DateTime end)
         => new()
         {
             ProgramId = 2,
@@ -110,7 +110,7 @@ public class ConflictDetectionTests
 
         var (locId, schedAId) = await SeedLocationAndScheduleAsync(
             ctx, new DateTime(2026, 1, 1, 9, 0, 0), new DateTime(2026, 1, 1, 10, 0, 0));
-        var schedB = new Schedule
+        var schedB = new DailyScheduleEntry
         {
             ProgramId = 2,
             LocationId = locId + 100, // different location to isolate personnel check
@@ -119,11 +119,11 @@ public class ConflictDetectionTests
             Status = ScheduleStatus.Pending,
             PreparedBy = "Test"
         };
-        ctx.Schedules.Add(schedB);
+        ctx.DailyScheduleEntries.Add(schedB);
         await ctx.SaveChangesAsync();
 
         // Employee is Reporter on schedule A...
-        ctx.SchedulePersonnel.Add(new SchedulePersonnel
+        ctx.DailyScheduleEntryPersonnel.Add(new DailyScheduleEntryPersonnel
         {
             ScheduleId = schedAId,
             EmployeeRoleAssignmentId = reporter.Id
@@ -151,7 +151,7 @@ public class ConflictDetectionTests
 
         var (_, schedAId) = await SeedLocationAndScheduleAsync(
             ctx, new DateTime(2026, 1, 1, 9, 0, 0), new DateTime(2026, 1, 1, 10, 0, 0));
-        var schedB = new Schedule
+        var schedB = new DailyScheduleEntry
         {
             ProgramId = 2,
             LocationId = 999,
@@ -160,10 +160,10 @@ public class ConflictDetectionTests
             Status = ScheduleStatus.Pending,
             PreparedBy = "Test"
         };
-        ctx.Schedules.Add(schedB);
+        ctx.DailyScheduleEntries.Add(schedB);
         await ctx.SaveChangesAsync();
 
-        ctx.SchedulePersonnel.Add(new SchedulePersonnel
+        ctx.DailyScheduleEntryPersonnel.Add(new DailyScheduleEntryPersonnel
         {
             ScheduleId = schedAId,
             EmployeeRoleAssignmentId = reporter.Id

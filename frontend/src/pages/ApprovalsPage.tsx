@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   createApproval,
@@ -8,13 +8,19 @@ import {
   getRoleAssignments,
   getSchedules,
 } from '../api/client'
-import { PersonnelPicker } from '../components/schedulePickers'
+import { MultiSelectDropdown } from '../components/schedulePickers'
 import { cameramanNames, reporterNames } from '../utils/personnel'
 import {
+  ecLabel,
+  ecWeekdayIndex,
   ethiopianDateLong,
   ethiopianRange,
   localWeekdayIndex,
+  sameEcDay,
+  toEthiopic,
+  type EcDate,
 } from '../utils/ethiopian'
+import EcDateFilter from '../components/EcDateFilter'
 import {
   ApprovalDecision,
   PersonnelRole,
@@ -23,6 +29,30 @@ import {
   type EmployeeRoleAssignment,
   type DailyScheduleEntryDto,
 } from '../api/types'
+
+const statusKey: Record<number, string> = {
+  [ScheduleStatus.Draft]: 'status.draft',
+  [ScheduleStatus.Pending]: 'status.pending',
+  [ScheduleStatus.Approved]: 'status.approved',
+  [ScheduleStatus.Rejected]: 'status.rejected',
+  [ScheduleStatus.Withdrawn]: 'status.withdrawn',
+  [ScheduleStatus.ChangesRequested]: 'status.changesRequested',
+}
+
+const statusStyle: Record<number, string> = {
+  [ScheduleStatus.Draft]: 'status-pill--draft',
+  [ScheduleStatus.Pending]: 'status-pill--pending',
+  [ScheduleStatus.Approved]: 'status-pill--approved',
+  [ScheduleStatus.Rejected]: 'status-pill--rejected',
+  [ScheduleStatus.Withdrawn]: 'status-pill--withdrawn',
+  [ScheduleStatus.ChangesRequested]: 'status-pill--changes',
+}
+
+const decisionKey: Record<number, string> = {
+  [ApprovalDecision.Approved]: 'status.approved',
+  [ApprovalDecision.Rejected]: 'status.rejected',
+  [ApprovalDecision.ChangesRequested]: 'status.changesRequested',
+}
 
 export default function ApprovalsPage() {
   const { t } = useTranslation()
@@ -45,19 +75,24 @@ export default function ApprovalsPage() {
     Record<number, string[]>
   >({})
   const [assigningId, setAssigningId] = useState<number | null>(null)
+  const [dateFilter, setDateFilter] = useState<EcDate | null>(null)
+  const [view, setView] = useState<'pending' | 'decided'>('pending')
   const [assignErrors, setAssignErrors] = useState<Record<number, string>>(
     {},
   )
 
-  const refresh = useCallback(async () => {
-    setLoading(true)
+  const refresh = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true)
     try {
       const [all, e, ra] = await Promise.all([
         getSchedules(),
         getEmployees(),
         getRoleAssignments(),
       ])
-      const pend = all.filter((s) => s.status === ScheduleStatus.Pending)
+      // Show the full submission history (everything except drafts),
+      // grouped by date — pending rows stay actionable, decided rows
+      // are shown read-only so approved/rejected items don't vanish.
+      const pend = all.filter((s) => s.status !== ScheduleStatus.Draft)
       setPending(pend)
       setEmployees(e)
       setRoleAssignments(ra)
@@ -74,7 +109,7 @@ export default function ApprovalsPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load')
     } finally {
-      setLoading(false)
+      if (!silent) setLoading(false)
     }
   }, [])
 
@@ -114,6 +149,33 @@ export default function ApprovalsPage() {
     }
   }
 
+  const viewItems = pending.filter((s) =>
+    view === 'pending'
+      ? s.status === ScheduleStatus.Pending
+      : s.status !== ScheduleStatus.Pending,
+  )
+  const visiblePending = viewItems.filter(
+    (s) => !dateFilter || sameEcDay(s.startTime, dateFilter),
+  )
+
+  // Group pending entries by Ethiopian calendar date (the "date bag"),
+  // sorted chronologically.
+  const approvalGroups = (() => {
+    const sorted = [...visiblePending].sort((a, b) =>
+      a.startTime.localeCompare(b.startTime),
+    )
+    const groups: { key: string; ec: EcDate; items: DailyScheduleEntryDto[] }[] =
+      []
+    for (const s of sorted) {
+      const ec = toEthiopic(new Date(s.startTime))
+      const key = `${ec.year}-${ec.month}-${ec.day}`
+      const last = groups[groups.length - 1]
+      if (last && last.key === key) last.items.push(s)
+      else groups.push({ key, ec, items: [s] })
+    }
+    return groups
+  })()
+
   // Employees eligible to be assigned as cameramen
   const eligibleCameramen = employees.filter(
     (e) =>
@@ -127,8 +189,7 @@ export default function ApprovalsPage() {
   )
 
   // Diff-sync the selected cameramen set against the schedule's personnel
-  const saveCameramen = async (s: DailyScheduleEntryDto) => {
-    const desired = camSelections[s.id] ?? []
+  const saveCameramen = async (s: DailyScheduleEntryDto, desired: string[]) => {
     setAssigningId(s.id)
     setAssignErrors((prev) => ({ ...prev, [s.id]: '' }))
     try {
@@ -164,7 +225,7 @@ export default function ApprovalsPage() {
           employeeRoleAssignmentId: ra.id,
         })
       }
-      await refresh()
+      await refresh(true)
     } catch (err) {
       setAssignErrors((prev) => ({
         ...prev,
@@ -181,7 +242,19 @@ export default function ApprovalsPage() {
         <div className="page-heading-copy">
           <p className="page-eyebrow">{t('nav.management')}</p>
           <h1>{t('pages.approvals')}</h1>
-          <p className="page-subtitle">{t('approvals.pendingCount', { count: pending.length })}</p>
+          <p className="page-subtitle">
+            {view === 'pending'
+              ? t('approvals.pendingCount', {
+                  count: pending.filter(
+                    (s) => s.status === ScheduleStatus.Pending,
+                  ).length,
+                })
+              : t('approvals.decidedCount', {
+                  count: pending.filter(
+                    (s) => s.status !== ScheduleStatus.Pending,
+                  ).length,
+                })}
+          </p>
         </div>
       </div>
 
@@ -190,6 +263,26 @@ export default function ApprovalsPage() {
           {error}
         </div>
       )}
+
+      <div className="filter-toolbar schedule-filters">
+        <button
+          type="button"
+          onClick={() => setView('pending')}
+          aria-pressed={view === 'pending'}
+          className={`filter-chip ${view === 'pending' ? 'is-active' : ''}`}
+        >
+          {t('approvals.waitingTab')}
+        </button>
+        <button
+          type="button"
+          onClick={() => setView('decided')}
+          aria-pressed={view === 'decided'}
+          className={`filter-chip ${view === 'decided' ? 'is-active' : ''}`}
+        >
+          {t('approvals.approvedTab')}
+        </button>
+        <EcDateFilter value={dateFilter} onChange={setDateFilter} />
+      </div>
 
       <div className="surface-card table-scroll">
         <table className="data-table approvals-table">
@@ -214,20 +307,38 @@ export default function ApprovalsPage() {
                   {t('common.loading')}
                 </td>
               </tr>
-            ) : pending.length === 0 ? (
+            ) : visiblePending.length === 0 ? (
               <tr>
                 <td colSpan={10}>
                   <div className="table-empty-state" role="status">
                     <span className="table-empty-mark" aria-hidden="true">MS</span>
-                    <span>{t('approvals.noPending')}</span>
+                    <span>
+                      {view === 'pending'
+                        ? t('approvals.noPending')
+                        : t('approvals.noDecided')}
+                    </span>
                   </div>
                 </td>
               </tr>
             ) : (
-              pending.map((s, idx) => {
+              approvalGroups.map((g) => (
+                <Fragment key={g.key}>
+                  <tr className="bg-slate-100">
+                    <td
+                      colSpan={10}
+                      className="px-3 py-1.5 text-xs font-semibold text-slate-600"
+                    >
+                      {weekdaysFull[ecWeekdayIndex(g.ec)]}, {ecLabel(g.ec)}
+                      <span className="ml-2 font-normal text-slate-400">
+                        ({g.items.length})
+                      </span>
+                    </td>
+                  </tr>
+                  {g.items.map((s, idx) => {
                 const reporters = reporterNames(s)
                 const cameramen = cameramanNames(s)
                 const d = decisions[s.id] ?? { decision: '', comments: '' }
+                const isPending = s.status === ScheduleStatus.Pending
                 return (
                   <tr key={s.id} className="border-b border-gray-100 align-top">
                     <td className="px-3 py-2 text-slate-800">{idx + 1}</td>
@@ -261,40 +372,46 @@ export default function ApprovalsPage() {
                       {cameramen || '—'}
                     </td>
                     <td className="px-3 py-2">
+                      {isPending ? (
                       <div className="min-w-[180px]">
-                        <PersonnelPicker
+                        <MultiSelectDropdown
                           employees={eligibleCameramen}
                           selected={camSelections[s.id] ?? []}
-                          onChange={(v) =>
+                          disabled={assigningId === s.id}
+                          placeholder={
+                            eligibleCameramen.length === 0
+                              ? t('approvals.noCameramenAvailable')
+                              : t('approvals.selectCameraman')
+                          }
+                          emptyText={t('approvals.noCameramenAvailable')}
+                          onChange={async (v) => {
                             setCamSelections({
                               ...camSelections,
                               [s.id]: v,
                             })
-                          }
-                          emptyText={t('approvals.noCameramenAvailable')}
+                            await saveCameramen(s, v)
+                          }}
                         />
-                        <div className="flex items-center gap-2 mt-1">
-                          <button
-                            onClick={() => saveCameramen(s)}
-                            disabled={assigningId === s.id}
-                            className="app-button app-button--primary app-button--small"
-                          >
-                            {assigningId === s.id
-                              ? '…'
-                              : t('approvals.saveCameramen')}
-                          </button>
-                          {assignErrors[s.id] && (
-                            <span className="text-xs text-red-600">
-                              {assignErrors[s.id]}
-                            </span>
-                          )}
-                        </div>
+                        {assigningId === s.id && (
+                          <span className="text-xs text-slate-400">
+                            {t('common.saving')}
+                          </span>
+                        )}
+                        {assignErrors[s.id] && (
+                          <span className="text-xs text-red-600">
+                            {assignErrors[s.id]}
+                          </span>
+                        )}
                       </div>
+                      ) : (
+                        <span className="text-slate-300">—</span>
+                      )}
                     </td>
                     <td className="px-3 py-2 text-slate-800">
                       {s.preparedBy ?? '—'}
                     </td>
                     <td className="px-3 py-2">
+                      {isPending ? (
                       <div className="flex flex-col gap-2 min-w-[220px]">
                         <div className="flex gap-2">
                           <select
@@ -339,10 +456,37 @@ export default function ApprovalsPage() {
                           className="border border-slate-300 rounded-lg px-2 py-1.5 text-sm"
                         />
                       </div>
+                      ) : (
+                        <div className="min-w-[160px]">
+                          <span
+                            className={`status-pill ${statusStyle[s.status] ?? 'status-pill--draft'}`}
+                          >
+                            {statusKey[s.status]
+                              ? t(statusKey[s.status])
+                              : s.status}
+                          </span>
+                          {s.approval && (
+                            <div className="text-xs text-slate-500 mt-1">
+                              {decisionKey[s.approval.decision]
+                                ? t(decisionKey[s.approval.decision])
+                                : ''}
+                              {s.approval.decidedAt &&
+                                ` · ${new Date(s.approval.decidedAt).toLocaleDateString()}`}
+                            </div>
+                          )}
+                          {s.approval?.comments && (
+                            <div className="text-xs text-slate-400 mt-0.5 max-w-[220px]">
+                              {s.approval.comments}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </td>
                   </tr>
                 )
-              })
+                  })}
+                </Fragment>
+              ))
             )}
           </tbody>
         </table>
