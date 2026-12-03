@@ -15,7 +15,91 @@ import ProgramsPage from './pages/ProgramsPage'
 import RoleAssignmentsPage from './pages/RoleAssignmentsPage'
 import SchedulesPage from './pages/SchedulesPage'
 
-type NavigationItem = { to: string; label: string; mark: string }
+type NavIconName =
+  | 'schedules'
+  | 'calendar'
+  | 'approvals'
+  | 'programs'
+  | 'locations'
+  | 'employees'
+  | 'roleAssignments'
+  | 'audit'
+
+type NavigationItem = { to: string; label: string; icon: NavIconName }
+
+function NavIcon({ name }: { name: NavIconName }) {
+  const props = {
+    width: 18,
+    height: 18,
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 1.85,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+    'aria-hidden': true,
+  }
+  switch (name) {
+    case 'schedules':
+      return (
+        <svg {...props}>
+          <rect x="3" y="4" width="18" height="17" rx="3" />
+          <path d="M8 2v4M16 2v4M3 10h18" />
+          <path d="M9 15l2 2 4-4" />
+        </svg>
+      )
+    case 'calendar':
+      return (
+        <svg {...props}>
+          <rect x="3" y="4" width="18" height="17" rx="3" />
+          <path d="M8 2v4M16 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01" />
+        </svg>
+      )
+    case 'approvals':
+      return (
+        <svg {...props}>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M9 12.5l2 2 4.5-4.5" />
+        </svg>
+      )
+    case 'programs':
+      return (
+        <svg {...props}>
+          <rect x="3" y="5" width="18" height="14" rx="2.5" />
+          <path d="M10 9.5l5 2.5-5 2.5v-5z" />
+        </svg>
+      )
+    case 'locations':
+      return (
+        <svg {...props}>
+          <path d="M12 21s6-5.3 6-10.5a6 6 0 1 0-12 0C6 15.7 12 21 12 21z" />
+          <circle cx="12" cy="10.5" r="2.2" />
+        </svg>
+      )
+    case 'employees':
+      return (
+        <svg {...props}>
+          <circle cx="9" cy="8.5" r="3.2" />
+          <path d="M3.5 19c.6-2.9 2.9-4.5 5.5-4.5s4.9 1.6 5.5 4.5" />
+          <path d="M16.5 6.5a2.6 2.6 0 0 1 0 5M17.5 14.8c1.9.5 3.3 1.9 3.7 4.2" />
+        </svg>
+      )
+    case 'roleAssignments':
+      return (
+        <svg {...props}>
+          <path d="M12 3l7 3v5c0 4.6-2.9 8.4-7 10-4.1-1.6-7-5.4-7-10V6l7-3z" />
+          <path d="M9.5 12l1.8 1.8 3.4-3.6" />
+        </svg>
+      )
+    case 'audit':
+      return (
+        <svg {...props}>
+          <rect x="5" y="3" width="14" height="18" rx="2.5" />
+          <path d="M9 8h6M9 12h6M9 16h4" />
+        </svg>
+      )
+  }
+}
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth()
@@ -29,6 +113,27 @@ function RequireAuth({ children }: { children: ReactNode }) {
     )
   if (!user) return <Navigate to="/login" replace />
   return <>{children}</>
+}
+
+function PanelLeftSvg({ arrow }: { arrow?: 'left' | 'right' }) {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.85"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="3" y="3" width="18" height="18" rx="3" />
+      <path d="M9 3v18" />
+      {arrow === 'left' && <path d="M16 15l-3-3 3-3" />}
+      {arrow === 'right' && <path d="M14 9l3 3-3 3" />}
+    </svg>
+  )
 }
 
 function Shell() {
@@ -49,25 +154,30 @@ function Shell() {
   useEffect(() => {
     if (!sidebarOpen) return
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setSidebarOpen(false)
+      if (
+        event.key === 'Escape' &&
+        window.matchMedia('(max-width: 1023px)').matches
+      ) {
+        setSidebarOpen(false)
+      }
     }
     window.addEventListener('keydown', closeOnEscape)
     return () => window.removeEventListener('keydown', closeOnEscape)
   }, [sidebarOpen])
 
   const primaryItems: NavigationItem[] = [
-    { to: '/schedules', label: t('nav.schedules'), mark: 'SC' },
-    { to: '/calendar', label: t('nav.calendar'), mark: 'CA' },
+    { to: '/schedules', label: t('nav.schedules'), icon: 'schedules' },
+    { to: '/calendar', label: t('nav.calendar'), icon: 'calendar' },
   ]
   const managementItems: NavigationItem[] = isAdmin
     ? [
-        { to: '/approvals', label: t('nav.approvals'), mark: 'AP' },
-        { to: '/programs', label: t('nav.programs'), mark: 'PR' },
-        { to: '/locations', label: t('nav.locations'), mark: 'LO' },
-        { to: '/employees', label: t('nav.employees'), mark: 'EM' },
-        { to: '/role-assignments', label: t('nav.roleAssignments'), mark: 'RA' },
-        { to: '/audit', label: t('nav.audit'), mark: 'AU' },
-      ]
+      { to: '/approvals', label: t('nav.approvals'), icon: 'approvals' },
+      { to: '/programs', label: t('nav.programs'), icon: 'programs' },
+      { to: '/locations', label: t('nav.locations'), icon: 'locations' },
+      { to: '/employees', label: t('nav.employees'), icon: 'employees' },
+      { to: '/role-assignments', label: t('nav.roleAssignments'), icon: 'roleAssignments' },
+      { to: '/audit', label: t('nav.audit'), icon: 'audit' },
+    ]
     : []
   const activeItem = [...primaryItems, ...managementItems].find((item) => pathname === item.to)
   const pageTitle = pathname.startsWith('/schedule/day/')
@@ -89,6 +199,8 @@ function Shell() {
         key={item.to}
         to={item.to}
         end={item.to === '/schedules'}
+        title={!sidebarOpen ? item.label : undefined}
+        aria-label={item.label}
         onClick={() => {
           if (window.matchMedia('(max-width: 1023px)').matches) setSidebarOpen(false)
         }}
@@ -96,8 +208,10 @@ function Shell() {
           `app-nav-link ${isActive || (item.to === '/schedules' && pathname === '/') ? 'is-active' : ''}`
         }
       >
-        <span className="app-nav-mark" aria-hidden="true">{item.mark}</span>
-        <span>{item.label}</span>
+        <span className="app-nav-mark" aria-hidden="true">
+          <NavIcon name={item.icon} />
+        </span>
+        <span className="app-nav-label">{item.label}</span>
       </NavLink>
     ))
 
@@ -113,11 +227,33 @@ function Shell() {
           <span className="app-brand-name">{t('common.appName')}</span>
           <button
             type="button"
-            className="app-sidebar-dismiss"
-            onClick={() => setSidebarOpen(false)}
-            aria-label={t('common.closeSidebar')}
+            className="app-sidebar-expand-btn"
+            onClick={() => setSidebarOpen(true)}
+            aria-expanded={sidebarOpen}
+            aria-controls="app-sidebar"
+            aria-label={t('common.openSidebar')}
+            title={t('common.openSidebar')}
           >
-            ×
+            <span className="expand-mark-text">MS</span>
+            <span className="expand-mark-icon">
+              <PanelLeftSvg arrow="right" />
+            </span>
+          </button>
+          <button
+            type="button"
+            className="app-sidebar-panel-btn"
+            onClick={() => setSidebarOpen(false)}
+            aria-expanded={sidebarOpen}
+            aria-controls="app-sidebar"
+            aria-label={t('common.closeSidebar')}
+            title={t('common.closeSidebar')}
+          >
+            <span className="panel-icon-default">
+              <PanelLeftSvg />
+            </span>
+            <span className="panel-icon-hover">
+              <PanelLeftSvg arrow="left" />
+            </span>
           </button>
         </div>
 
@@ -169,14 +305,14 @@ function Shell() {
           <div className="app-topbar-context">
             <button
               type="button"
-              className="app-sidebar-toggle"
+              className="app-sidebar-toggle app-mobile-toggle"
               onClick={() => setSidebarOpen((open) => !open)}
               aria-expanded={sidebarOpen}
               aria-controls="app-sidebar"
               aria-label={sidebarOpen ? t('common.closeSidebar') : t('common.openSidebar')}
               title={sidebarOpen ? t('common.closeSidebar') : t('common.openSidebar')}
             >
-              <span className={`app-menu-icon ${sidebarOpen ? 'is-open' : ''}`} aria-hidden="true">
+              <span className="app-menu-icon" aria-hidden="true">
                 <span />
                 <span />
                 <span />
