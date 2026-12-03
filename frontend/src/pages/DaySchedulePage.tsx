@@ -251,25 +251,26 @@ export default function DaySchedulePage() {
       )}
 
       <div className="filter-toolbar schedule-filters">
-        <button
-          onClick={() => setStatusFilter(null)}
-          aria-pressed={statusFilter === null}
-          className={`filter-chip ${statusFilter === null ? 'is-active' : ''}`}
-        >
-          {t('common.all')}
-        </button>
-        {Object.keys(statusKey).map((v) => (
-          <button
-            key={v}
-            onClick={() =>
-              setStatusFilter(statusFilter === Number(v) ? null : Number(v))
+        <div className="filter-select-group">
+          <label htmlFor="day-status-filter" className="filter-select-label">
+            {t('schedules.status')}
+          </label>
+          <select
+            id="day-status-filter"
+            value={statusFilter === null ? '' : String(statusFilter)}
+            onChange={(e) =>
+              setStatusFilter(e.target.value === '' ? null : Number(e.target.value))
             }
-            aria-pressed={statusFilter === Number(v)}
-            className={`filter-chip ${statusFilter === Number(v) ? 'is-active' : ''}`}
+            className="filter-select"
           >
-            {t(statusKey[Number(v)])}
-          </button>
-        ))}
+            <option value="">{t('common.all')}</option>
+            {Object.keys(statusKey).map((v) => (
+              <option key={v} value={v}>
+                {t(statusKey[Number(v)])}
+              </option>
+            ))}
+          </select>
+        </div>
         <label className="filter-checkbox">
           <input
             type="checkbox"
