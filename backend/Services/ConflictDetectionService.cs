@@ -103,6 +103,14 @@ public class ConflictDetectionService
             .FirstOrDefaultAsync(s => s.Id == entryId);
         if (entry == null) return null;
 
+        return await DetectEmployeeConflictAsync(entry, employeeId);
+    }
+
+    // Same check but takes the entry directly — used when validating
+    // personnel before the schedule itself has been saved (entry.Id may be 0).
+    public async Task<ConflictInfo?> DetectEmployeeConflictAsync(
+        DailyScheduleEntry entry, int employeeId)
+    {
         var relevantStatuses = new[] { ScheduleStatus.Pending, ScheduleStatus.Approved };
 
         var conflict = await (
@@ -110,7 +118,7 @@ public class ConflictDetectionService
             join ra in _context.EmployeeRoleAssignments on sp.EmployeeRoleAssignmentId equals ra.Id
             join s in _context.DailyScheduleEntries on sp.DailyScheduleEntryId equals s.Id
             where ra.EmployeeId == employeeId
-                && s.Id != entryId
+                && s.Id != entry.Id
                 && relevantStatuses.Contains(s.Status)
                 && s.StartTime < entry.EndTime
                 && s.EndTime > entry.StartTime

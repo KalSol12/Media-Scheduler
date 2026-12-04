@@ -71,11 +71,12 @@ builder.Services.AddCors(options =>
     {
         if (builder.Environment.IsDevelopment())
         {
-            // Dev: allow configured origins plus any loopback origin so Vite
-            // works on any port (5173, 5174, ...).
+            // Dev: allow configured origins plus loopback and LAN origins so
+            // Vite works on any port and other devices on the local network.
             policy.SetIsOriginAllowed(origin =>
                 corsOrigins.Contains(origin, StringComparer.OrdinalIgnoreCase) ||
-                (Uri.TryCreate(origin, UriKind.Absolute, out var uri) && uri.IsLoopback));
+                (Uri.TryCreate(origin, UriKind.Absolute, out var uri) &&
+                    (uri.IsLoopback || IsPrivateLanHost(uri))));
         }
         else
         {
@@ -134,3 +135,14 @@ app.MapControllers();
 app.MapHealthChecks("/health");
 
 app.Run();
+
+static bool IsPrivateLanHost(Uri uri)
+{
+    if (!System.Net.IPAddress.TryParse(uri.Host, out var ip) ||
+        ip.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork)
+        return false;
+    var b = ip.GetAddressBytes();
+    return b[0] == 10 ||
+        (b[0] == 172 && b[1] >= 16 && b[1] <= 31) ||
+        (b[0] == 192 && b[1] == 168);
+}

@@ -60,6 +60,11 @@ public class DailyScheduleEntry
     public ICollection<DailyScheduleEntryPersonnel> Personnel { get; set; }
         = new List<DailyScheduleEntryPersonnel>();
 
+    // Role assignment IDs supplied with the schedule save request — not a
+    // mapped column; used to atomically replace Personnel on POST/PUT.
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public List<int> PersonnelRoleAssignmentIds { get; set; } = new();
+
     // History of changes
     public ICollection<DailyScheduleEntryRevision> Revisions { get; set; }
         = new List<DailyScheduleEntryRevision>();

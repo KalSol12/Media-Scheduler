@@ -46,6 +46,82 @@ public class SchedulesController : ControllerBase
             PerformedAt = DateTime.UtcNow
         });
 
+    // Validates the PersonnelRoleAssignmentIds supplied with a schedule save
+    // and returns the personnel rows to persist — all-or-nothing: any invalid
+    // or conflicting assignment rejects the whole save.
+    private async Task<(List<DailyScheduleEntryPersonnel>? Personnel, ActionResult? Error)>
+        ResolvePersonnelAsync(DailyScheduleEntry entry)
+    {
+        var raIds = entry.PersonnelRoleAssignmentIds.Distinct().ToList();
+        if (raIds.Count == 0)
+            return (new List<DailyScheduleEntryPersonnel>(), null);
+
+        var ras = await _context.EmployeeRoleAssignments
+            .Include(r => r.Employee)
+            .Where(r => raIds.Contains(r.Id))
+            .ToListAsync();
+
+        var errors = new List<string>();
+        var conflictedEmployeeIds = new HashSet<int>();
+        var checkedEmployeeIds = new HashSet<int>();
+        var personnel = new List<DailyScheduleEntryPersonnel>();
+
+        foreach (var raId in raIds)
+        {
+            var ra = ras.FirstOrDefault(r => r.Id == raId);
+            if (ra == null)
+            {
+                errors.Add($"Invalid role assignment #{raId}");
+                continue;
+            }
+            if (!ra.IsActive)
+            {
+                errors.Add($"The {ra.Role} role assignment is deactivated");
+                continue;
+            }
+            if (ra.Employee == null || !ra.Employee.IsActive)
+            {
+                errors.Add("This employee is inactive");
+                continue;
+            }
+            // Employees may only self-assign the Reporter role; cameramen are
+            // assigned by administrators (mirrors SchedulePersonnelController).
+            if (ra.Role == PersonnelRole.Cameraman && !IsAdmin)
+            {
+                errors.Add("Only admins can assign cameramen");
+                continue;
+            }
+
+            // An employee conflicts in ANY role — check once per employee.
+            if (checkedEmployeeIds.Add(ra.EmployeeId))
+            {
+                var conflict = await _conflictDetection
+                    .DetectEmployeeConflictAsync(entry, ra.EmployeeId);
+                if (conflict != null)
+                {
+                    conflictedEmployeeIds.Add(ra.EmployeeId);
+                    errors.Add(
+                        $"{ra.Employee.FullName}: {conflict.Details ?? conflict.Message}");
+                }
+            }
+            if (conflictedEmployeeIds.Contains(ra.EmployeeId))
+                continue;
+
+            personnel.Add(new DailyScheduleEntryPersonnel
+            {
+                EmployeeRoleAssignmentId = raId
+            });
+        }
+
+        if (errors.Count > 0)
+            return (null, BadRequest(new
+            {
+                errors = new { conflicts = errors }
+            }));
+
+        return (personnel, null);
+    }
+
     private IQueryable<ScheduleDto> ProjectToDto()
         => _context.DailyScheduleEntries.Select(s => new ScheduleDto
         {
@@ -180,6 +256,13 @@ public class SchedulesController : ControllerBase
         }
         entry.ContainerId = container.Id;
 
+        // Validate and attach personnel atomically — a bad assignment rejects
+        // the whole save before anything is written.
+        var (newPersonnel, personnelError) = await ResolvePersonnelAsync(entry);
+        if (personnelError != null) return personnelError;
+        foreach (var p in newPersonnel)
+            entry.Personnel.Add(p);
+
         _context.DailyScheduleEntries.Add(entry);
         await _context.SaveChangesAsync();
         LogAudit(entry.Id, "Created",
@@ -222,6 +305,64 @@ public class SchedulesController : ControllerBase
             });
         }
 
+        // Ethiopian date is always derived server-side from StartTime — the
+        // client-supplied label is not trusted.
+        var newEthiopianDate = EthiopianCalendar.ToEthiopianDate(entry.StartTime);
+
+        // Relink the entry to the container for its (possibly new) EC date.
+        // A closed container rejects moving an entry onto that date; editing
+        // an entry that already lives on a closed date stays allowed.
+        var (ecY, ecM, ecD) =
+            EthiopianCalendar.ToEthiopic(entry.StartTime.AddHours(3));
+        var (oldY, oldM, oldD) =
+            EthiopianCalendar.ToEthiopic(existing.StartTime.AddHours(3));
+        var dateChanged = ecY != oldY || ecM != oldM || ecD != oldD;
+
+        var container = await _context.ScheduleDateContainers
+            .FirstOrDefaultAsync(c =>
+                c.EcYear == ecY && c.EcMonth == ecM && c.EcDay == ecD);
+        if (container?.IsClosed == true && dateChanged)
+            return BadRequest(new
+            {
+                message = "This date is closed for new schedules"
+            });
+        if (container == null)
+        {
+            container = new ScheduleDateContainer
+            {
+                EcYear = ecY,
+                EcMonth = ecM,
+                EcDay = ecD
+            };
+            _context.ScheduleDateContainers.Add(container);
+            await _context.SaveChangesAsync();
+        }
+
+        // Validate requested personnel up-front — any invalid/conflicting
+        // assignment rejects the whole update before anything is written.
+        var (newPersonnel, personnelError) = await ResolvePersonnelAsync(entry);
+        if (personnelError != null) return personnelError;
+
+        // Replace personnel rows in the same SaveChanges as the entry update.
+        // Non-admins cannot touch cameraman assignments (admin review-stage
+        // assignments are preserved); admins replace the full set.
+        var existingPersonnel = await _context.DailyScheduleEntryPersonnel
+            .Include(sp => sp.EmployeeRoleAssignment)
+            .Where(sp => sp.DailyScheduleEntryId == id)
+            .ToListAsync();
+        foreach (var sp in existingPersonnel)
+        {
+            var keepCameraman = !IsAdmin
+                && sp.EmployeeRoleAssignment?.Role == PersonnelRole.Cameraman;
+            if (!keepCameraman)
+                _context.DailyScheduleEntryPersonnel.Remove(sp);
+        }
+        foreach (var p in newPersonnel)
+        {
+            p.DailyScheduleEntryId = id;
+            _context.DailyScheduleEntryPersonnel.Add(p);
+        }
+
         // Record a revision capturing previous and new field values
         _context.DailyScheduleEntryRevisions.Add(new DailyScheduleEntryRevision
         {
@@ -242,7 +383,7 @@ public class SchedulesController : ControllerBase
             NewEndTime = entry.EndTime,
             NewStatus = (int)existing.Status,
             NewWorkContent = entry.WorkContent,
-            NewEthiopianDate = entry.EthiopianDate,
+            NewEthiopianDate = newEthiopianDate,
             NewPreparedBy = entry.PreparedBy,
             ChangedBy = Actor,
             ChangedAt = DateTime.UtcNow
@@ -259,7 +400,8 @@ public class SchedulesController : ControllerBase
         existing.EndTime = entry.EndTime;
         // Status is never changed through PUT — use submit/withdraw/approval
         existing.WorkContent = entry.WorkContent;
-        existing.EthiopianDate = entry.EthiopianDate;
+        existing.EthiopianDate = newEthiopianDate;
+        existing.ContainerId = container.Id;
         existing.PreparedBy = entry.PreparedBy;
         existing.LastUpdatedAt = DateTime.UtcNow;
         LogAudit(id, "Updated");
