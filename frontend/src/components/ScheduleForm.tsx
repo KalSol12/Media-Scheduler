@@ -19,7 +19,6 @@ import {
   type DailyScheduleEntryDto,
 } from '../api/types'
 import {
-  ecMonthNames,
   ecToLocalDateTime,
   ethiopianDate,
   localToEcTime,
@@ -90,6 +89,7 @@ export default function ScheduleForm({
   onCancel: () => void
 }) {
   const { t } = useTranslation()
+  const monthNames = t('calendar.months', { returnObjects: true }) as string[]
   const { user } = useAuth()
   const editingId = initial?.id ?? null
 
@@ -292,7 +292,7 @@ export default function ScheduleForm({
         </span>
         {lockEcDate ? (
           <div className="border border-slate-200 bg-slate-50 rounded-lg px-3 py-2 text-sm text-gray-700">
-            {`${lockEcDate.day} ${ecMonthNames[lockEcDate.month - 1]} ${lockEcDate.year}`}
+            {`${lockEcDate.day} ${monthNames[lockEcDate.month - 1]} ${lockEcDate.year}`}
           </div>
         ) : (
           <>
@@ -301,7 +301,7 @@ export default function ScheduleForm({
               onChange={(d) => setForm({ ...form, ecDate: d })}
             />
             <span className="block text-xs text-gray-400 mt-1">
-              {`${form.ecDate.day} ${ecMonthNames[form.ecDate.month - 1]} ${form.ecDate.year}`}
+              {`${form.ecDate.day} ${monthNames[form.ecDate.month - 1]} ${form.ecDate.year}`}
             </span>
           </>
         )}
