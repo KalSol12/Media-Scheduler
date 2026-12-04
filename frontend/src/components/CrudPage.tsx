@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useRef,
   useState,
   type FormEvent,
   type ReactNode,
@@ -10,7 +11,7 @@ import { useTranslation } from 'react-i18next'
 export interface FieldConfig {
   key: string
   label: string
-  type: 'text' | 'number' | 'checkbox' | 'select'
+  type: 'text' | 'number' | 'checkbox' | 'select' | 'multiselect'
   required?: boolean
   options?: { value: string | number; label: string }[]
   showInTable?: boolean
@@ -20,6 +21,11 @@ interface ColumnConfig<T> {
   key: string
   label: string
   render?: (row: T) => ReactNode
+  toggle?: (row: T) => {
+    checked: boolean
+    disabled?: boolean
+    onChange: (checked: boolean) => Promise<unknown>
+  }
 }
 
 interface CrudPageProps<T extends { id: number }> {
@@ -32,13 +38,13 @@ interface CrudPageProps<T extends { id: number }> {
   remove: (id: number) => Promise<unknown>
 }
 
-type FormValues = Record<string, string | boolean>
+type FormValues = Record<string, string | boolean | string[]>
 
 const emptyForm = (fields: FieldConfig[]): FormValues =>
   Object.fromEntries(
     fields.map((f) => [
       f.key,
-      f.type === 'checkbox' ? false : f.type === 'select' ? '' : '',
+      f.type === 'checkbox' ? false : f.type === 'multiselect' ? [] : '',
     ]),
   )
 
@@ -59,26 +65,47 @@ export default function CrudPage<T extends { id: number }>({
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState<FormValues>(emptyForm(fields))
   const [saving, setSaving] = useState(false)
+  const [openField, setOpenField] = useState<string | null>(null)
+  const [pendingToggles, setPendingToggles] = useState<Record<number, boolean>>({})
+  const dropdownRefs = useRef<Record<string, HTMLDivElement | null>>({})
 
-  const refresh = useCallback(async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      setRows(await load())
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load')
-    } finally {
-      setLoading(false)
-    }
-  }, [load])
+  const refresh = useCallback(
+    async (showLoading = true) => {
+      if (showLoading) {
+        setLoading(true)
+        setError(null)
+      }
+      try {
+        setRows(await load())
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Failed to load')
+      } finally {
+        if (showLoading) setLoading(false)
+      }
+    },
+    [load],
+  )
 
   useEffect(() => {
     void refresh()
   }, [refresh])
 
+  useEffect(() => {
+    if (!openField) return
+    const handlePointerDown = (event: MouseEvent) => {
+      const container = dropdownRefs.current[openField]
+      if (container && !container.contains(event.target as Node)) {
+        setOpenField(null)
+      }
+    }
+    document.addEventListener('mousedown', handlePointerDown)
+    return () => document.removeEventListener('mousedown', handlePointerDown)
+  }, [openField])
+
   const startCreate = () => {
     setEditing(null)
     setForm(emptyForm(fields))
+    setOpenField(null)
     setShowForm(true)
   }
 
@@ -86,14 +113,17 @@ export default function CrudPage<T extends { id: number }>({
     setEditing(row)
     setForm(
       Object.fromEntries(
-        fields.map((f) => [
-          f.key,
-          f.type === 'checkbox'
-            ? Boolean((row as Record<string, unknown>)[f.key])
-            : String((row as Record<string, unknown>)[f.key] ?? ''),
-        ]),
+        fields.map((f) => {
+          const raw = (row as Record<string, unknown>)[f.key]
+          if (f.type === 'checkbox') return [f.key, Boolean(raw)]
+          if (f.type === 'multiselect') {
+            return [f.key, Array.isArray(raw) ? raw.map(String) : []]
+          }
+          return [f.key, String(raw ?? '')]
+        }),
       ),
     )
+    setOpenField(null)
     setShowForm(true)
   }
 
@@ -102,6 +132,13 @@ export default function CrudPage<T extends { id: number }>({
       fields.map((f) => {
         const v = form[f.key]
         if (f.type === 'checkbox') return [f.key, Boolean(v)]
+        if (f.type === 'multiselect') {
+          const list = Array.isArray(v) ? v : []
+          if (f.options?.every((o) => typeof o.value === 'number')) {
+            return [f.key, list.map(Number)]
+          }
+          return [f.key, list]
+        }
         if (f.type === 'number') return [f.key, Number(v)]
         if (
           f.type === 'select' &&
@@ -125,6 +162,7 @@ export default function CrudPage<T extends { id: number }>({
       }
       setShowForm(false)
       setEditing(null)
+      setOpenField(null)
       await refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Save failed')
@@ -143,8 +181,200 @@ export default function CrudPage<T extends { id: number }>({
     }
   }
 
+  const handleToggle = async (
+    column: ColumnConfig<T>,
+    row: T,
+    checked: boolean,
+  ) => {
+    if (!column.toggle) return
+    const config = column.toggle(row)
+    setError(null)
+    setPendingToggles((prev) => ({ ...prev, [row.id]: true }))
+    setRows((prev) =>
+      prev.map((item) =>
+        item.id === row.id
+          ? ({ ...item, [column.key]: checked } as T)
+          : item,
+      ),
+    )
+    try {
+      await config.onChange(checked)
+      await refresh(false)
+    } catch (err) {
+      await refresh(false)
+      setError(err instanceof Error ? err.message : 'Update failed')
+    } finally {
+      setPendingToggles((prev) => {
+        const next = { ...prev }
+        delete next[row.id]
+        return next
+      })
+    }
+  }
+
+  const renderColumn = (column: ColumnConfig<T>, row: T) => {
+    if (column.toggle) {
+      const config = column.toggle(row)
+      return (
+        <input
+          type="checkbox"
+          className="table-toggle"
+          checked={config.checked}
+          disabled={config.disabled || Boolean(pendingToggles[row.id])}
+          aria-label={column.label}
+          onChange={(e) => void handleToggle(column, row, e.target.checked)}
+        />
+      )
+    }
+    return column.render
+      ? column.render(row)
+      : String((row as Record<string, unknown>)[column.key] ?? '')
+  }
+
+  const renderFormField = (f: FieldConfig) => {
+    const current = Array.isArray(form[f.key]) ? (form[f.key] as string[]) : []
+
+    if (f.type === 'multiselect') {
+      const isOpen = openField === f.key
+      const selectedLabels = (f.options ?? [])
+        .filter((o) => current.includes(String(o.value)))
+        .map((o) => o.label)
+      return (
+        <div key={f.key} className="block text-sm">
+          <span className="block text-slate-600 mb-1">
+            {f.label}
+            {f.required && <span className="text-red-500"> *</span>}
+          </span>
+          <div
+            className="crud-multiselect"
+            ref={(el) => {
+              dropdownRefs.current[f.key] = el
+            }}
+          >
+            <button
+              type="button"
+              className={`crud-multiselect-trigger ${isOpen ? 'is-open' : ''}`}
+              aria-haspopup="listbox"
+              aria-expanded={isOpen}
+              onClick={() => setOpenField(isOpen ? null : f.key)}
+            >
+              <span
+                className={`crud-multiselect-value ${selectedLabels.length === 0 ? 'is-placeholder' : ''}`}
+              >
+                {selectedLabels.length > 0
+                  ? selectedLabels.join(', ')
+                  : t('schedules.selectPlaceholder')}
+              </span>
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 20 20"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path
+                  d="M5 7.5l5 5 5-5"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+            {isOpen && (
+              <div
+                className="crud-multiselect-menu"
+                role="listbox"
+                aria-multiselectable="true"
+              >
+                {f.options?.map((o) => {
+                  const valStr = String(o.value)
+                  const checked = current.includes(valStr)
+                  return (
+                    <label
+                      key={valStr}
+                      className={`crud-multiselect-option ${checked ? 'is-checked' : ''}`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) => {
+                          const next = e.target.checked
+                            ? [...current, valStr]
+                            : current.filter((x) => x !== valStr)
+                          setForm({ ...form, [f.key]: next })
+                        }}
+                      />
+                      <span>{o.label}</span>
+                    </label>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )
+    }
+
+    return (
+      <label key={f.key} className="block text-sm">
+        <span className="block text-slate-600 mb-1">
+          {f.label}
+          {f.required && <span className="text-red-500"> *</span>}
+        </span>
+        {f.type === 'checkbox' ? (
+          <input
+            type="checkbox"
+            checked={Boolean(form[f.key])}
+            onChange={(e) => setForm({ ...form, [f.key]: e.target.checked })}
+            className="w-4 h-4"
+          />
+        ) : f.type === 'select' ? (
+          <select
+            required={f.required}
+            value={String(form[f.key] ?? '')}
+            onChange={(e) => setForm({ ...form, [f.key]: e.target.value })}
+            className="w-full border border-slate-300 rounded-lg px-2.5 py-2 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-shadow"
+          >
+            <option value="">{t('schedules.selectPlaceholder')}</option>
+            {f.options?.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <input
+            type={f.type === 'number' ? 'number' : 'text'}
+            required={f.required}
+            value={String(form[f.key] ?? '')}
+            onChange={(e) => setForm({ ...form, [f.key]: e.target.value })}
+            className="w-full border border-slate-300 rounded-lg px-2.5 py-2 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-shadow"
+          />
+        )}
+      </label>
+    )
+  }
+
   const tableFields = fields.filter((f) => f.showInTable !== false)
   const colCount = (columns?.length ?? tableFields.length) + 1
+
+  const displayColumns = columns
+    ? columns.map((c) => ({
+        key: c.key,
+        label: c.label,
+        render: (row: T) => renderColumn(c, row),
+      }))
+    : tableFields.map((f) => ({
+        key: f.key,
+        label: f.label,
+        render: (row: T) =>
+          f.type === 'checkbox'
+            ? row[f.key as keyof T]
+              ? t('crud.yes')
+              : t('crud.no')
+            : String(row[f.key as keyof T] ?? ''),
+      }))
 
   return (
     <div className="page-stack crud-page">
@@ -171,50 +401,7 @@ export default function CrudPage<T extends { id: number }>({
           onSubmit={handleSubmit}
           className="crud-form surface-card"
         >
-          {fields.map((f) => (
-            <label key={f.key} className="block text-sm">
-              <span className="block text-slate-600 mb-1">
-                {f.label}
-                {f.required && <span className="text-red-500"> *</span>}
-              </span>
-              {f.type === 'checkbox' ? (
-                <input
-                  type="checkbox"
-                  checked={Boolean(form[f.key])}
-                  onChange={(e) =>
-                    setForm({ ...form, [f.key]: e.target.checked })
-                  }
-                  className="w-4 h-4"
-                />
-              ) : f.type === 'select' ? (
-                <select
-                  required={f.required}
-                  value={String(form[f.key] ?? '')}
-                  onChange={(e) =>
-                    setForm({ ...form, [f.key]: e.target.value })
-                  }
-                  className="w-full border border-slate-300 rounded-lg px-2.5 py-2 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-shadow"
-                >
-                  <option value="">{t('schedules.selectPlaceholder')}</option>
-                  {f.options?.map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <input
-                  type={f.type === 'number' ? 'number' : 'text'}
-                  required={f.required}
-                  value={String(form[f.key] ?? '')}
-                  onChange={(e) =>
-                    setForm({ ...form, [f.key]: e.target.value })
-                  }
-                  className="w-full border border-slate-300 rounded-lg px-2.5 py-2 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-shadow"
-                />
-              )}
-            </label>
-          ))}
+          {fields.map(renderFormField)}
           <div className="sm:col-span-2 lg:col-span-3 flex gap-2">
             <button
               type="submit"
@@ -228,6 +415,7 @@ export default function CrudPage<T extends { id: number }>({
               onClick={() => {
                 setShowForm(false)
                 setEditing(null)
+                setOpenField(null)
               }}
               className="app-button app-button--secondary"
             >
@@ -237,7 +425,51 @@ export default function CrudPage<T extends { id: number }>({
         </form>
       )}
 
-      <div className="surface-card table-scroll">
+      <div className="mobile-card-list">
+        {loading ? (
+          <div className="surface-card mobile-card-empty">{t('common.loading')}</div>
+        ) : rows.length === 0 ? (
+          <div className="surface-card mobile-card-empty">
+            <div className="table-empty-state" role="status">
+              <span className="table-empty-mark" aria-hidden="true">MS</span>
+              <span>{t('crud.noRecords')}</span>
+            </div>
+          </div>
+        ) : (
+          rows.map((row) => (
+            <article key={row.id} className="surface-card mobile-data-card">
+              <dl className="mobile-data-card-grid">
+                {displayColumns.map((col, idx) => (
+                  <div key={col.key} className={idx === 0 ? 'mobile-data-card-span' : undefined}>
+                    <dt>{col.label}</dt>
+                    <dd>{col.render(row)}</dd>
+                  </div>
+                ))}
+              </dl>
+              <div className="mobile-data-card-actions">
+                {update && (
+                  <button
+                    type="button"
+                    onClick={() => startEdit(row)}
+                    className="app-button app-button--secondary app-button--small"
+                  >
+                    {t('common.edit')}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => handleDelete(row.id)}
+                  className="app-button app-button--danger app-button--small"
+                >
+                  {t('common.delete')}
+                </button>
+              </div>
+            </article>
+          ))
+        )}
+      </div>
+
+      <div className="surface-card table-scroll desktop-table-wrap">
         <table className="data-table">
           <thead className="bg-slate-50 border-b border-slate-200">
             <tr>
@@ -290,11 +522,7 @@ export default function CrudPage<T extends { id: number }>({
                   {columns
                     ? columns.map((c) => (
                         <td key={c.key} className="px-4 py-2 text-slate-800">
-                          {c.render
-                            ? c.render(row)
-                            : String(
-                                (row as Record<string, unknown>)[c.key] ?? '',
-                              )}
+                          {renderColumn(c, row)}
                         </td>
                       ))
                     : tableFields.map((f) => (
