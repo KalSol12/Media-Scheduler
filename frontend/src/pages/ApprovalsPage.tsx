@@ -59,6 +59,9 @@ export default function ApprovalsPage() {
   const weekdaysFull = t('calendar.weekdays', {
     returnObjects: true,
   }) as string[]
+  const monthNames = t('calendar.months', {
+    returnObjects: true,
+  }) as string[]
   const [pending, setPending] = useState<DailyScheduleEntryDto[]>([])
   const [employees, setEmployees] = useState<Employee[]>([])
   const [roleAssignments, setRoleAssignments] = useState<
@@ -264,23 +267,18 @@ export default function ApprovalsPage() {
         </div>
       )}
 
-      <div className="filter-toolbar schedule-filters">
-        <button
-          type="button"
-          onClick={() => setView('pending')}
-          aria-pressed={view === 'pending'}
-          className={`filter-chip ${view === 'pending' ? 'is-active' : ''}`}
-        >
-          {t('approvals.waitingTab')}
-        </button>
-        <button
-          type="button"
-          onClick={() => setView('decided')}
-          aria-pressed={view === 'decided'}
-          className={`filter-chip ${view === 'decided' ? 'is-active' : ''}`}
-        >
-          {t('approvals.approvedTab')}
-        </button>
+      <div className="filter-toolbar schedule-filters approvals-filters">
+        <div className="filter-select-group">
+          <select
+            value={view}
+            aria-label={t('approvals.decision')}
+            onChange={(e) => setView(e.target.value as 'pending' | 'decided')}
+            className="filter-select"
+          >
+            <option value="pending">{t('approvals.waitingTab')}</option>
+            <option value="decided">{t('approvals.approvedTab')}</option>
+          </select>
+        </div>
         <EcDateFilter value={dateFilter} onChange={setDateFilter} />
       </div>
 
@@ -328,7 +326,7 @@ export default function ApprovalsPage() {
                       colSpan={10}
                       className="px-3 py-1.5 text-xs font-semibold text-slate-600"
                     >
-                      {weekdaysFull[ecWeekdayIndex(g.ec)]}, {ecLabel(g.ec)}
+                      {weekdaysFull[ecWeekdayIndex(g.ec)]}, {ecLabel(g.ec, monthNames)}
                       <span className="ml-2 font-normal text-slate-400">
                         ({g.items.length})
                       </span>
@@ -358,7 +356,7 @@ export default function ApprovalsPage() {
                           <>
                             <div className="text-xs text-slate-500">
                               {weekdaysFull[localWeekdayIndex(d)]},{' '}
-                              {ethiopianDateLong(d)}
+                              {ethiopianDateLong(d, monthNames)}
                             </div>
                             {ethiopianRange(s.startTime, s.endTime)}
                           </>
