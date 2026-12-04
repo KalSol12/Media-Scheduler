@@ -44,7 +44,44 @@ export default function AuditPage() {
 
       {error && <div role="alert" className="app-alert app-alert--error">{error}</div>}
 
-      <div className="surface-card table-scroll">
+      <div className="mobile-card-list">
+        {loading ? (
+          <div className="surface-card mobile-card-empty">{t('common.loading')}</div>
+        ) : logs.length === 0 ? (
+          <div className="surface-card mobile-card-empty">
+            <div className="table-empty-state" role="status">
+              <span className="table-empty-mark" aria-hidden="true">MS</span>
+              <span>{t('audit.noEntries')}</span>
+            </div>
+          </div>
+        ) : (
+          logs.map((l) => (
+            <article key={l.id} className="surface-card mobile-data-card">
+              <div className="mobile-data-card-head">
+                <div className="mobile-data-card-title">
+                  <h3>{l.action}</h3>
+                  <p>{l.entityType} #{l.entityId}</p>
+                </div>
+                <span className="mobile-data-card-time">
+                  {new Date(l.performedAt).toLocaleString()}
+                </span>
+              </div>
+              <dl className="mobile-data-card-grid">
+                <div>
+                  <dt>{t('audit.performedBy')}</dt>
+                  <dd>{l.performedBy}</dd>
+                </div>
+                <div className="mobile-data-card-span">
+                  <dt>{t('audit.details')}</dt>
+                  <dd>{l.details ?? '—'}</dd>
+                </div>
+              </dl>
+            </article>
+          ))
+        )}
+      </div>
+
+      <div className="surface-card table-scroll desktop-table-wrap">
         <table className="data-table">
           <thead className="bg-slate-50 border-b border-slate-200">
             <tr>
