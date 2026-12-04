@@ -7,6 +7,7 @@ export default function CalendarPage() {
     <ScheduleCalendar
       title={t('pages.calendar')}
       description={t('pages.calendarDescription')}
+      readOnly
     />
   )
 }
