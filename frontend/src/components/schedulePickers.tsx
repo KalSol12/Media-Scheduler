@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next'
 import type { Employee } from '../api/types'
 import {
   ecDaysInMonth,
-  ecMonthNames,
   toEthiopic,
   type EcDate,
   type EcTime,
@@ -153,6 +152,7 @@ export function EcDatePicker({
   onChange: (d: EcDate) => void
 }) {
   const { t } = useTranslation()
+  const monthNames = t('calendar.months', { returnObjects: true }) as string[]
   const todayEc = toEthiopic(new Date())
   const years = Array.from(
     { length: EC_YEAR_MAX_OFFSET - EC_YEAR_MIN_OFFSET + 1 },
@@ -196,7 +196,7 @@ export function EcDatePicker({
         className={selectCls}
         aria-label={t('schedules.ecMonth')}
       >
-        {ecMonthNames.map((name, i) => (
+        {monthNames.map((name, i) => (
           <option key={name} value={i + 1}>
             {name}
           </option>
