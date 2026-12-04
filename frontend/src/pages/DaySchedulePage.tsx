@@ -164,6 +164,37 @@ export default function DaySchedulePage() {
     )
   }
 
+  const renderActions = (s: DailyScheduleEntryDto) => (
+    <ScheduleActionsSelect
+      onView={() => setViewing(s)}
+      onEdit={
+        canModify(s)
+          ? () => {
+              setEditing(s)
+              setShowForm(true)
+            }
+          : undefined
+      }
+      onSubmit={
+        isOwnerOrAdmin(s) &&
+        (s.status === ScheduleStatus.Draft ||
+          s.status === ScheduleStatus.Rejected ||
+          s.status === ScheduleStatus.ChangesRequested)
+          ? () => handleSubmitForApproval(s.id)
+          : undefined
+      }
+      onWithdraw={
+        isOwnerOrAdmin(s) &&
+        (s.status === ScheduleStatus.Draft ||
+          s.status === ScheduleStatus.Pending ||
+          s.status === ScheduleStatus.ChangesRequested)
+          ? () => handleWithdraw(s.id)
+          : undefined
+      }
+      onDelete={canModify(s) ? () => handleDelete(s.id) : undefined}
+    />
+  )
+
   return (
     <div className="page-stack day-schedule-page">
       <div className="page-heading">
@@ -281,7 +312,65 @@ export default function DaySchedulePage() {
         />
       )}
 
-      <div className="surface-card table-scroll">
+      <div className="mobile-card-list">
+        {loading ? (
+          <div className="surface-card mobile-card-empty">{t('common.loading')}</div>
+        ) : daySchedules.length === 0 ? (
+          <div className="surface-card mobile-card-empty">
+            <div className="table-empty-state" role="status">
+              <span className="table-empty-mark" aria-hidden="true">MS</span>
+              <span>{t('schedules.noSchedules')}</span>
+            </div>
+          </div>
+        ) : (
+          daySchedules.map((s) => (
+            <article key={s.id} className="surface-card mobile-data-card">
+              <div className="mobile-data-card-head">
+                <div className="mobile-data-card-title">
+                  <h3>{s.programTitle ?? `#${s.programId}`}</h3>
+                  {s.workContent && <p>{s.workContent}</p>}
+                </div>
+                <span className={`status-pill ${statusStyle[s.status] ?? 'status-pill--draft'}`}>
+                  {statusKey[s.status] ? t(statusKey[s.status]) : s.status}
+                </span>
+              </div>
+              <dl className="mobile-data-card-grid">
+                <div>
+                  <dt>{t('schedules.time')}</dt>
+                  <dd>{ethiopianRange(s.startTime, s.endTime)}</dd>
+                </div>
+                <div>
+                  <dt>{t('schedules.location')}</dt>
+                  <dd>{s.locationName ?? `#${s.locationId}`}</dd>
+                </div>
+                <div>
+                  <dt>{t('schedules.reporter')}</dt>
+                  <dd>{reporterNames(s) || '—'}</dd>
+                </div>
+                <div>
+                  <dt>{t('schedules.cameraman')}</dt>
+                  <dd>{cameramanNames(s) || '—'}</dd>
+                </div>
+                <div>
+                  <dt>{t('schedules.preparedBy')}</dt>
+                  <dd>{s.preparedBy ?? '—'}</dd>
+                </div>
+                {s.statusComment && (
+                  <div className="mobile-data-card-span">
+                    <dt>{t('schedules.comments')}</dt>
+                    <dd>{s.statusComment}</dd>
+                  </div>
+                )}
+              </dl>
+              <div className="mobile-data-card-actions">
+                {renderActions(s)}
+              </div>
+            </article>
+          ))
+        )}
+      </div>
+
+      <div className="surface-card table-scroll desktop-table-wrap">
         <table className="data-table">
           <thead className="bg-slate-50 border-b border-slate-200">
             <tr>
@@ -368,34 +457,7 @@ export default function DaySchedulePage() {
                     )}
                   </td>
                   <td className="px-3 py-2">
-                    <ScheduleActionsSelect
-                      onView={() => setViewing(s)}
-                      onEdit={
-                        canModify(s)
-                          ? () => {
-                              setEditing(s)
-                              setShowForm(true)
-                            }
-                          : undefined
-                      }
-                      onSubmit={
-                        isOwnerOrAdmin(s) &&
-                        (s.status === ScheduleStatus.Draft ||
-                          s.status === ScheduleStatus.Rejected ||
-                          s.status === ScheduleStatus.ChangesRequested)
-                          ? () => handleSubmitForApproval(s.id)
-                          : undefined
-                      }
-                      onWithdraw={
-                        isOwnerOrAdmin(s) &&
-                        (s.status === ScheduleStatus.Draft ||
-                          s.status === ScheduleStatus.Pending ||
-                          s.status === ScheduleStatus.ChangesRequested)
-                          ? () => handleWithdraw(s.id)
-                          : undefined
-                      }
-                      onDelete={canModify(s) ? () => handleDelete(s.id) : undefined}
-                    />
+                    {renderActions(s)}
                   </td>
                 </tr>
               ))
