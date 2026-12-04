@@ -20,6 +20,9 @@ const statusKey: Record<number, string> = {
 
 export default function PrintSchedulePage() {
   const { t } = useTranslation()
+  const monthNames = t('calendar.months', {
+    returnObjects: true,
+  }) as string[]
   const [params] = useSearchParams()
   const dateParam = params.get('date') // YYYY-MM-DD
   const target = dateParam ? new Date(dateParam) : new Date()
@@ -50,11 +53,11 @@ export default function PrintSchedulePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dateParam])
 
-  const dateLabel = ethiopianDateLong(target)
+  const dateLabel = ethiopianDateLong(target, monthNames)
 
   return (
-    <div className="print-page max-w-5xl mx-auto p-6 bg-white">
-      <div className="print-hidden flex items-center justify-between mb-4">
+    <div className="print-page max-w-5xl mx-auto p-4 sm:p-6 bg-white">
+      <div className="print-hidden flex flex-wrap items-center justify-between gap-3 mb-4">
         <button
           onClick={() => window.print()}
           className="px-4 py-2 bg-indigo-600 text-white text-sm rounded-md hover:bg-indigo-500"
@@ -80,7 +83,8 @@ export default function PrintSchedulePage() {
       )}
       {loading && <div className="text-slate-500">{t('common.loading')}</div>}
 
-      <table className="w-full text-sm border-collapse border border-gray-400">
+      <div className="table-scroll">
+        <table className="w-full min-w-[680px] text-sm border-collapse border border-gray-400">
         <thead>
           <tr className="bg-gray-100">
             {[
@@ -156,9 +160,10 @@ export default function PrintSchedulePage() {
             )
           })}
         </tbody>
-      </table>
+        </table>
+      </div>
 
-      <div className="mt-8 flex justify-between text-sm text-slate-600">
+      <div className="mt-8 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
         <span>{t('print.printedAt', { date: new Date().toLocaleString() })}</span>
         <span>{t('common.appName')}</span>
       </div>
