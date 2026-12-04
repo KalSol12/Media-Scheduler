@@ -85,7 +85,11 @@ export function MultiSelectDropdown({
     if (!open) return
     const update = () => {
       const r = btnRef.current?.getBoundingClientRect()
-      if (r) setPos({ top: r.bottom + 4, left: r.left, width: r.width })
+      if (r) {
+        const width = Math.min(Math.max(r.width, 220), window.innerWidth - 24)
+        const left = Math.max(12, Math.min(r.left, window.innerWidth - width - 12))
+        setPos({ top: r.bottom + 4, left, width })
+      }
     }
     update()
     const onDown = (e: MouseEvent) => {
