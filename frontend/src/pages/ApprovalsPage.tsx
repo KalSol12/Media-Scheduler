@@ -239,6 +239,118 @@ export default function ApprovalsPage() {
     }
   }
 
+  const renderCamAssignment = (s: DailyScheduleEntryDto, isPending: boolean) =>
+    isPending ? (
+      <div className="min-w-[180px]">
+        <MultiSelectDropdown
+          employees={eligibleCameramen}
+          selected={camSelections[s.id] ?? []}
+          disabled={assigningId === s.id}
+          placeholder={
+            eligibleCameramen.length === 0
+              ? t('approvals.noCameramenAvailable')
+              : t('approvals.selectCameraman')
+          }
+          emptyText={t('approvals.noCameramenAvailable')}
+          onChange={async (v) => {
+            setCamSelections({
+              ...camSelections,
+              [s.id]: v,
+            })
+            await saveCameramen(s, v)
+          }}
+        />
+        {assigningId === s.id && (
+          <span className="text-xs text-slate-400">
+            {t('common.saving')}
+          </span>
+        )}
+        {assignErrors[s.id] && (
+          <span className="text-xs text-red-600">
+            {assignErrors[s.id]}
+          </span>
+        )}
+      </div>
+    ) : (
+      <span className="text-slate-300">—</span>
+    )
+
+  const renderDecisionControl = (
+    s: DailyScheduleEntryDto,
+    isPending: boolean,
+    d: { decision: string; comments: string },
+  ) =>
+    isPending ? (
+      <div className="flex flex-col gap-2 min-w-[220px]">
+        <div className="flex gap-2">
+          <select
+            value={d.decision}
+            onChange={(e) =>
+              setDecisions({
+                ...decisions,
+                [s.id]: { ...d, decision: e.target.value },
+              })
+            }
+            className="flex-1 min-w-0 border border-slate-300 rounded-lg px-2 py-1.5 text-sm"
+          >
+            <option value="">{t('approvals.decisionPlaceholder')}</option>
+            <option value={ApprovalDecision.Approved}>
+              {t('schedules.approve')}
+            </option>
+            <option value={ApprovalDecision.Rejected}>
+              {t('schedules.reject')}
+            </option>
+            <option value={ApprovalDecision.ChangesRequested}>
+              {t('approvals.requestChanges')}
+            </option>
+          </select>
+          <button
+            onClick={() => decide(s.id)}
+            disabled={savingId === s.id}
+            className="app-button app-button--primary app-button--small"
+          >
+            {savingId === s.id ? '…' : t('common.save')}
+          </button>
+        </div>
+        <input
+          type="text"
+          placeholder={t('approvals.commentsPlaceholder')}
+          value={d.comments}
+          onChange={(e) =>
+            setDecisions({
+              ...decisions,
+              [s.id]: { ...d, comments: e.target.value },
+            })
+          }
+          className="border border-slate-300 rounded-lg px-2 py-1.5 text-sm"
+        />
+      </div>
+    ) : (
+      <div className="min-w-[160px]">
+        <span
+          className={`status-pill ${statusStyle[s.status] ?? 'status-pill--draft'}`}
+        >
+          {statusKey[s.status]
+            ? t(statusKey[s.status])
+            : s.status}
+        </span>
+        {s.approval && (
+          <div className="text-xs text-slate-500 mt-1">
+            {decisionKey[s.approval.decision]
+              ? t(decisionKey[s.approval.decision])
+              : ''}
+            {s.approval.decidedAt &&
+              ` · ${new Date(s.approval.decidedAt).toLocaleDateString()}`}
+          </div>
+        )}
+        {s.approval?.comments && (
+          <div className="text-xs text-slate-400 mt-0.5 max-w-[220px]">
+            {s.approval.comments}
+          </div>
+        )}
+      </div>
+    )
+
   return (
     <div className="page-stack approvals-page">
       <div className="page-heading">
@@ -282,7 +394,82 @@ export default function ApprovalsPage() {
         <EcDateFilter value={dateFilter} onChange={setDateFilter} />
       </div>
 
-      <div className="surface-card table-scroll">
+      <div className="mobile-card-list">
+        {loading ? (
+          <div className="surface-card mobile-card-empty">{t('common.loading')}</div>
+        ) : visiblePending.length === 0 ? (
+          <div className="surface-card mobile-card-empty">
+            <div className="table-empty-state" role="status">
+              <span className="table-empty-mark" aria-hidden="true">MS</span>
+              <span>
+                {view === 'pending'
+                  ? t('approvals.noPending')
+                  : t('approvals.noDecided')}
+              </span>
+            </div>
+          </div>
+        ) : (
+          approvalGroups.map((g) => (
+            <section key={`mob-${g.key}`} className="mobile-approval-group">
+              <div className="mobile-approval-group-title">
+                <span>{weekdaysFull[ecWeekdayIndex(g.ec)]}, {ecLabel(g.ec, monthNames)}</span>
+                <span className="mobile-approval-group-count">({g.items.length})</span>
+              </div>
+              <div className="mobile-card-list">
+                {g.items.map((s) => {
+                  const reporters = reporterNames(s)
+                  const cameramen = cameramanNames(s)
+                  const d = decisions[s.id] ?? { decision: '', comments: '' }
+                  const isPending = s.status === ScheduleStatus.Pending
+                  return (
+                    <article key={s.id} className="surface-card mobile-data-card">
+                      <div className="mobile-data-card-head">
+                        <div className="mobile-data-card-title">
+                          <h3>{s.programTitle ?? `#${s.programId}`}</h3>
+                          {s.workContent && <p>{s.workContent}</p>}
+                        </div>
+                        <span className="mobile-data-card-time">
+                          {ethiopianRange(s.startTime, s.endTime)}
+                        </span>
+                      </div>
+                      <dl className="mobile-data-card-grid">
+                        <div>
+                          <dt>{t('schedules.location')}</dt>
+                          <dd>{s.locationName ?? `#${s.locationId}`}</dd>
+                        </div>
+                        <div>
+                          <dt>{t('schedules.preparedBy')}</dt>
+                          <dd>{s.preparedBy ?? '—'}</dd>
+                        </div>
+                        <div>
+                          <dt>{t('schedules.reporter')}</dt>
+                          <dd>{reporters || '—'}</dd>
+                        </div>
+                        <div>
+                          <dt>{t('schedules.cameraman')}</dt>
+                          <dd>{cameramen || '—'}</dd>
+                        </div>
+                      </dl>
+                      {isPending && (
+                        <div className="mobile-approval-section">
+                          <span className="mobile-approval-label">{t('approvals.assignCameramen')}</span>
+                          {renderCamAssignment(s, true)}
+                        </div>
+                      )}
+                      <div className="mobile-approval-section">
+                        <span className="mobile-approval-label">{t('approvals.decision')}</span>
+                        {renderDecisionControl(s, isPending, d)}
+                      </div>
+                    </article>
+                  )
+                })}
+              </div>
+            </section>
+          ))
+        )}
+      </div>
+
+      <div className="surface-card table-scroll desktop-table-wrap">
         <table className="data-table approvals-table">
           <thead className="bg-slate-50 border-b border-slate-200">
             <tr>
@@ -370,115 +557,13 @@ export default function ApprovalsPage() {
                       {cameramen || '—'}
                     </td>
                     <td className="px-3 py-2">
-                      {isPending ? (
-                      <div className="min-w-[180px]">
-                        <MultiSelectDropdown
-                          employees={eligibleCameramen}
-                          selected={camSelections[s.id] ?? []}
-                          disabled={assigningId === s.id}
-                          placeholder={
-                            eligibleCameramen.length === 0
-                              ? t('approvals.noCameramenAvailable')
-                              : t('approvals.selectCameraman')
-                          }
-                          emptyText={t('approvals.noCameramenAvailable')}
-                          onChange={async (v) => {
-                            setCamSelections({
-                              ...camSelections,
-                              [s.id]: v,
-                            })
-                            await saveCameramen(s, v)
-                          }}
-                        />
-                        {assigningId === s.id && (
-                          <span className="text-xs text-slate-400">
-                            {t('common.saving')}
-                          </span>
-                        )}
-                        {assignErrors[s.id] && (
-                          <span className="text-xs text-red-600">
-                            {assignErrors[s.id]}
-                          </span>
-                        )}
-                      </div>
-                      ) : (
-                        <span className="text-slate-300">—</span>
-                      )}
+                      {renderCamAssignment(s, isPending)}
                     </td>
                     <td className="px-3 py-2 text-slate-800">
                       {s.preparedBy ?? '—'}
                     </td>
                     <td className="px-3 py-2">
-                      {isPending ? (
-                      <div className="flex flex-col gap-2 min-w-[220px]">
-                        <div className="flex gap-2">
-                          <select
-                            value={d.decision}
-                            onChange={(e) =>
-                              setDecisions({
-                                ...decisions,
-                                [s.id]: { ...d, decision: e.target.value },
-                              })
-                            }
-                            className="border border-slate-300 rounded-lg px-2 py-1.5 text-sm"
-                          >
-                            <option value="">{t('approvals.decisionPlaceholder')}</option>
-                            <option value={ApprovalDecision.Approved}>
-                              {t('schedules.approve')}
-                            </option>
-                            <option value={ApprovalDecision.Rejected}>
-                              {t('schedules.reject')}
-                            </option>
-                            <option value={ApprovalDecision.ChangesRequested}>
-                              {t('approvals.requestChanges')}
-                            </option>
-                          </select>
-                          <button
-                            onClick={() => decide(s.id)}
-                            disabled={savingId === s.id}
-                            className="app-button app-button--primary app-button--small"
-                          >
-                            {savingId === s.id ? '…' : t('common.save')}
-                          </button>
-                        </div>
-                        <input
-                          type="text"
-                          placeholder={t('approvals.commentsPlaceholder')}
-                          value={d.comments}
-                          onChange={(e) =>
-                            setDecisions({
-                              ...decisions,
-                              [s.id]: { ...d, comments: e.target.value },
-                            })
-                          }
-                          className="border border-slate-300 rounded-lg px-2 py-1.5 text-sm"
-                        />
-                      </div>
-                      ) : (
-                        <div className="min-w-[160px]">
-                          <span
-                            className={`status-pill ${statusStyle[s.status] ?? 'status-pill--draft'}`}
-                          >
-                            {statusKey[s.status]
-                              ? t(statusKey[s.status])
-                              : s.status}
-                          </span>
-                          {s.approval && (
-                            <div className="text-xs text-slate-500 mt-1">
-                              {decisionKey[s.approval.decision]
-                                ? t(decisionKey[s.approval.decision])
-                                : ''}
-                              {s.approval.decidedAt &&
-                                ` · ${new Date(s.approval.decidedAt).toLocaleDateString()}`}
-                            </div>
-                          )}
-                          {s.approval?.comments && (
-                            <div className="text-xs text-slate-400 mt-0.5 max-w-[220px]">
-                              {s.approval.comments}
-                            </div>
-                          )}
-                        </div>
-                      )}
+                      {renderDecisionControl(s, isPending, d)}
                     </td>
                   </tr>
                 )
