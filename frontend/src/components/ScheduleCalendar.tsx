@@ -21,20 +21,18 @@ import {
   ecAddMonths,
   ecDaysInMonth,
   ecLabelShort,
-  ecMonthNames,
   ecPathParam,
   ecWeekStart,
   ecWeekdayIndex,
   ethiopianClock,
-  ethiopianDate,
   ethiopianRange,
-  fromEthiopic,
   sameEcDay,
   toEthiopic,
   type EcDate,
 } from '../utils/ethiopian'
+import ScheduleDetailsModal from './ScheduleDetailsModal'
 
-type View = 'day' | 'week' | 'month'
+type View = 'week' | 'month' | 'year'
 
 const statusTone: Record<number, string> = {
   [ScheduleStatus.Draft]: 'status-draft',
@@ -43,15 +41,6 @@ const statusTone: Record<number, string> = {
   [ScheduleStatus.Rejected]: 'status-rejected',
   [ScheduleStatus.Withdrawn]: 'status-withdrawn',
   [ScheduleStatus.ChangesRequested]: 'status-changes',
-}
-
-const statusBadgeTone: Record<number, string> = {
-  [ScheduleStatus.Draft]: 'status-pill--draft',
-  [ScheduleStatus.Pending]: 'status-pill--pending',
-  [ScheduleStatus.Approved]: 'status-pill--approved',
-  [ScheduleStatus.Rejected]: 'status-pill--rejected',
-  [ScheduleStatus.Withdrawn]: 'status-pill--withdrawn',
-  [ScheduleStatus.ChangesRequested]: 'status-pill--changes',
 }
 
 const statusKey: Record<number, string> = {
@@ -63,22 +52,46 @@ const statusKey: Record<number, string> = {
   [ScheduleStatus.ChangesRequested]: 'status.changesRequested',
 }
 
-// Gregorian "YYYY-MM-DD" for the print-report query param
-const toDateInput = (ec: EcDate) => {
-  const d = fromEthiopic(ec)
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-}
-
-function Chip({ s, compact }: { s: DailyScheduleEntryDto; compact?: boolean }) {
+function Chip({
+  s,
+  compact,
+  onClick,
+}: {
+  s: DailyScheduleEntryDto
+  compact?: boolean
+  onClick?: () => void
+}) {
   const { t } = useTranslation()
   const reporters = reporterNames(s)
   const cameramen = cameramanNames(s)
   const clock = ethiopianClock(new Date(s.startTime))
+  const label = `${s.programTitle ?? ''} ${ethiopianRange(s.startTime, s.endTime)} | ${statusKey[s.status] ? t(statusKey[s.status]) : s.status} | R: ${reporters || '—'} C: ${cameramen || '—'}`
+
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation()
+          onClick()
+        }}
+        className={`calendar-event calendar-event--btn ${statusTone[s.status] ?? 'status-draft'}`}
+        title={label}
+      >
+        <strong>{clock}</strong>{' '}
+        {compact ? (
+          <span className="truncate">{s.programTitle ?? `#${s.programId}`}</span>
+        ) : (
+          <span>{s.programTitle ?? `#${s.programId}`}</span>
+        )}
+      </button>
+    )
+  }
+
   return (
     <div
       className={`calendar-event ${statusTone[s.status] ?? 'status-draft'}`}
-      title={`${s.programTitle ?? ''} ${ethiopianRange(s.startTime, s.endTime)} | ${statusKey[s.status] ? t(statusKey[s.status]) : s.status} | R: ${reporters || '—'} C: ${cameramen || '—'}`}
+      title={label}
     >
       <strong>{clock}</strong>{' '}
       {compact ? (
@@ -93,18 +106,22 @@ function Chip({ s, compact }: { s: DailyScheduleEntryDto; compact?: boolean }) {
 export default function ScheduleCalendar({
   title,
   showContentFilters = true,
+  readOnly = false,
 }: {
   title: string
   description?: string
   showContentFilters?: boolean
+  readOnly?: boolean
 }) {
   const { t } = useTranslation()
   const [view, setView] = useState<View>('month')
-  const [cursor, setCursor] = useState<EcDate>(() => toEthiopic(new Date()))
+  const [todayEc] = useState<EcDate>(() => toEthiopic(new Date()))
+  const [cursor, setCursor] = useState<EcDate>(() => todayEc)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [pickerDate, setPickerDate] = useState<EcDate>(() => cursor)
   const [pickerMode, setPickerMode] = useState<'days' | 'months' | 'years'>('days')
   const pickerRef = useRef<HTMLDivElement>(null)
+  const [viewing, setViewing] = useState<DailyScheduleEntryDto | null>(null)
   const [schedules, setSchedules] = useState<DailyScheduleEntryDto[]>([])
   const [programs, setPrograms] = useState<MediaProgram[]>([])
   const [locations, setLocations] = useState<Location[]>([])
@@ -162,7 +179,7 @@ export default function ScheduleCalendar({
 
   const openPicker = () => {
     setPickerDate(cursor)
-    setPickerMode('days')
+    setPickerMode(view === 'year' ? 'years' : 'days')
     setPickerOpen((open) => !open)
   }
 
@@ -198,19 +215,29 @@ export default function ScheduleCalendar({
 
   const navigate = (dir: 1 | -1) => {
     setCursor((c) => {
-      if (view === 'day') return ecAddDays(c, dir)
       if (view === 'week') return ecAddDays(c, dir * 7)
+      if (view === 'year') {
+        const nextYear = c.year + dir
+        return {
+          year: nextYear,
+          month: c.month,
+          day: Math.min(c.day, ecDaysInMonth(nextYear, c.month)),
+        }
+      }
       return ecAddMonths(c, dir)
     })
   }
 
-  const todayEc = toEthiopic(new Date())
   const isToday = (ec: EcDate) =>
     ec.year === todayEc.year &&
     ec.month === todayEc.month &&
     ec.day === todayEc.day
 
   const weekdaysShort = t('calendar.weekdaysShort', {
+    returnObjects: true,
+  }) as string[]
+
+  const monthNames = t('calendar.months', {
     returnObjects: true,
   }) as string[]
 
@@ -228,15 +255,16 @@ export default function ScheduleCalendar({
   const weekEnd = weekDays[6]
 
   const periodPrimary =
-    view === 'day'
-      ? `${weekdaysShort[ecWeekdayIndex(cursor)]}, ${cursor.day} ${ecMonthNames[cursor.month - 1]}`
+    view === 'year'
+      ? String(cursor.year)
       : view === 'week'
         ? weekStart.month === weekEnd.month
-          ? `${ecMonthNames[weekStart.month - 1]} ${weekStart.day} – ${weekEnd.day}`
-          : `${ecMonthNames[weekStart.month - 1].slice(0, 3)} ${weekStart.day} – ${ecMonthNames[weekEnd.month - 1].slice(0, 3)} ${weekEnd.day}`
-        : ecMonthNames[cursor.month - 1]
+          ? `${monthNames[weekStart.month - 1]} ${weekStart.day} – ${weekEnd.day}`
+          : `${monthNames[weekStart.month - 1].slice(0, 3)} ${weekStart.day} – ${monthNames[weekEnd.month - 1].slice(0, 3)} ${weekEnd.day}`
+        : monthNames[cursor.month - 1]
 
-  const periodYear = view === 'week' ? weekEnd.year : cursor.year
+  const periodYear =
+    view === 'year' ? '' : String(view === 'week' ? weekEnd.year : cursor.year)
 
   // Month view: Ethiopian month grid — 30 days (+Pagume 5/6), Monday start
   const monthCells = useMemo(() => {
@@ -308,6 +336,17 @@ export default function ScheduleCalendar({
     <div className="calendar-page">
       <header className="calendar-header surface-card" aria-label={title}>
         <div className="calendar-header-left">
+          <button
+            type="button"
+            className="calendar-icon-btn"
+            onClick={() => navigate(-1)}
+            aria-label={t('common.previous')}
+          >
+            <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M12.5 5L7.5 10l5 5" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+
           <div className="calendar-picker-wrap" ref={pickerRef}>
             <button
               type="button"
@@ -315,10 +354,10 @@ export default function ScheduleCalendar({
               onClick={openPicker}
               aria-expanded={pickerOpen}
               aria-haspopup="dialog"
-              title={`${ecMonthNames[cursor.month - 1]} ${cursor.year}`}
+              title={view === 'year' ? String(cursor.year) : `${monthNames[cursor.month - 1]} ${cursor.year}`}
             >
               <span className="calendar-period-month">{periodPrimary}</span>
-              <span className="calendar-period-year">{periodYear}</span>
+              {periodYear !== '' && <span className="calendar-period-year">{periodYear}</span>}
               <svg
                 className={`calendar-period-chevron ${pickerOpen ? 'is-open' : ''}`}
                 width="16"
@@ -363,7 +402,7 @@ export default function ScheduleCalendar({
                         onClick={() => setPickerMode('months')}
                         aria-label={t('schedules.ecMonth')}
                       >
-                        {ecMonthNames[pickerDate.month - 1]}
+                        {monthNames[pickerDate.month - 1]}
                       </button>
                     )}
                     {pickerMode !== 'years' ? (
@@ -438,7 +477,7 @@ export default function ScheduleCalendar({
 
                 {pickerMode === 'months' && (
                   <div className="calendar-picker-months">
-                    {ecMonthNames.map((name, i) => {
+                    {monthNames.map((name, i) => {
                       const monthNum = i + 1
                       const isSelected =
                         pickerDate.year === cursor.year && monthNum === cursor.month
@@ -520,7 +559,7 @@ export default function ScheduleCalendar({
                         setPickerOpen(false)
                       }}
                     >
-                      {ecMonthNames[pickerDate.month - 1]} {pickerDate.year}
+                      {monthNames[pickerDate.month - 1]} {pickerDate.year}
                     </button>
                   ) : pickerMode !== 'days' ? (
                     <button
@@ -536,51 +575,21 @@ export default function ScheduleCalendar({
             )}
           </div>
 
-          <div className="calendar-nav-arrows">
-            <button
-              type="button"
-              className="calendar-icon-btn"
-              onClick={() => navigate(-1)}
-              aria-label={t('common.previous')}
-            >
-              <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                <path d="M12.5 5L7.5 10l5 5" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </button>
-            <button
-              type="button"
-              className="calendar-icon-btn"
-              onClick={() => navigate(1)}
-              aria-label={t('common.next')}
-            >
-              <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                <path d="M7.5 5l5 5-5 5" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </button>
-          </div>
-
           <button
             type="button"
-            className="calendar-today-btn"
-            onClick={() => setCursor(toEthiopic(new Date()))}
-            title={ecLabelShort(todayEc)}
+            className="calendar-icon-btn"
+            onClick={() => navigate(1)}
+            aria-label={t('common.next')}
           >
-            {t('common.today')}
+            <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M7.5 5l5 5-5 5" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
           </button>
         </div>
 
         <div className="calendar-header-right">
-          {view === 'day' && (
-            <Link
-              to={`/print/schedule?date=${toDateInput(cursor)}`}
-              target="_blank"
-              className="app-button app-button--secondary"
-            >
-              {t('calendar.printReport')}
-            </Link>
-          )}
           <div className="calendar-view-toggle" role="group" aria-label={title}>
-            {(['day', 'week', 'month'] as View[]).map((v) => (
+            {(['week', 'month', 'year'] as View[]).map((v) => (
               <button
                 key={v}
                 type="button"
@@ -669,31 +678,149 @@ export default function ScheduleCalendar({
 
       {loading ? (
         <div className="calendar-loading">{t('common.loading')}</div>
-      ) : view === 'day' ? (
-        <DayView schedules={onDate(cursor)} />
+      ) : view === 'year' ? (
+        <div className="calendar-year-grid">
+          {monthNames.map((monthName, idx) => {
+            const monthNum = idx + 1
+            const days = ecDaysInMonth(cursor.year, monthNum)
+            const offset = ecWeekdayIndex({ year: cursor.year, month: monthNum, day: 1 })
+            const cells: (EcDate | null)[] = Array(offset).fill(null)
+            let monthEventCount = 0
+            for (let d = 1; d <= days; d++) {
+              const ec = { year: cursor.year, month: monthNum, day: d }
+              cells.push(ec)
+              monthEventCount += onDate(ec).length
+            }
+            const isCurrentMonth = cursor.year === todayEc.year && monthNum === todayEc.month
+            const isSelectedMonth = monthNum === cursor.month
+            return (
+              <section
+                key={monthName}
+                className={`calendar-year-card surface-card ${isSelectedMonth ? 'is-selected' : ''}`}
+              >
+                <button
+                  type="button"
+                  className="calendar-year-card-header"
+                  onClick={() => {
+                    setCursor((c) => ({
+                      year: c.year,
+                      month: monthNum,
+                      day: Math.min(c.day, days),
+                    }))
+                    setView('month')
+                  }}
+                >
+                  <span className={`calendar-year-month-name ${isCurrentMonth ? 'is-today' : ''}`}>
+                    {monthName}
+                  </span>
+                  {monthEventCount > 0 && (
+                    <span className="calendar-year-count">{monthEventCount}</span>
+                  )}
+                </button>
+                <div className="calendar-year-weekdays" aria-hidden="true">
+                  {weekdaysShort.map((w) => (
+                    <span key={w} className="calendar-year-weekday">
+                      {w.slice(0, 2)}
+                    </span>
+                  ))}
+                </div>
+                <div className="calendar-year-days">
+                  {cells.map((ec, cellIdx) => {
+                    if (!ec) {
+                      return <span key={`empty-${monthNum}-${cellIdx}`} className="calendar-year-day is-empty" />
+                    }
+                    const items = onDate(ec)
+                    const today = isToday(ec)
+                    const selected = sameDate(ec, cursor)
+                    const classes = [
+                      'calendar-year-day',
+                      today ? 'is-today' : '',
+                      selected ? 'is-selected' : '',
+                      items.length > 0 ? 'has-events' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')
+
+                    if (readOnly) {
+                      return (
+                        <button
+                          key={ecLabelShort(ec)}
+                          type="button"
+                          onClick={() => {
+                            setCursor(ec)
+                            setView('month')
+                          }}
+                          className={classes}
+                          title={items.length > 0 ? `${ecLabelShort(ec)} (${items.length})` : ecLabelShort(ec)}
+                        >
+                          <span>{ec.day}</span>
+                          {items.length > 0 && <span className="calendar-year-dot" aria-hidden="true" />}
+                        </button>
+                      )
+                    }
+
+                    return (
+                      <Link
+                        key={ecLabelShort(ec)}
+                        to={`/schedule/day/${ecPathParam(ec)}`}
+                        className={classes}
+                        title={items.length > 0 ? `${ecLabelShort(ec)} (${items.length})` : ecLabelShort(ec)}
+                      >
+                        <span>{ec.day}</span>
+                        {items.length > 0 && <span className="calendar-year-dot" aria-hidden="true" />}
+                      </Link>
+                    )
+                  })}
+                </div>
+              </section>
+            )
+          })}
+        </div>
       ) : view === 'week' ? (
         <div className="calendar-week-scroll">
           <div className="calendar-week-grid">
           {weekDays.map((d) => {
             const today = isToday(d)
             const selected = sameDate(d, cursor)
+            const dayItems = onDate(d)
+            const content = (
+              <>
+                <div className={`calendar-week-card-title ${today ? 'is-today' : ''} ${selected ? 'is-selected' : ''}`}>
+                  {weekdaysShort[ecWeekdayIndex(d)]} {d.day}{' '}
+                  {monthNames[d.month - 1]}
+                  {d.year !== cursor.year ? ` ${d.year}` : ''}
+                </div>
+                <div className="space-y-1">
+                  {dayItems.map((s) => (
+                    <Chip
+                      key={s.id}
+                      s={s}
+                      compact
+                      onClick={readOnly ? () => setViewing(s) : undefined}
+                    />
+                  ))}
+                </div>
+              </>
+            )
+            if (readOnly) {
+              return (
+                <div
+                  key={ecLabelShort(d)}
+                  onClick={() => setCursor(d)}
+                  className={`calendar-week-card is-readonly ${selected ? 'is-selected' : ''}`}
+                >
+                  {content}
+                </div>
+              )
+            }
             return (
-            <Link
-              key={ecLabelShort(d)}
-              to={`/schedule/day/${ecPathParam(d)}`}
-              className={`calendar-week-card ${selected ? 'is-selected' : ''}`}
-            >
-              <div className={`calendar-week-card-title ${today ? 'is-today' : ''} ${selected ? 'is-selected' : ''}`}>
-                {weekdaysShort[ecWeekdayIndex(d)]} {d.day}{' '}
-                {ecMonthNames[d.month - 1]}
-                {d.year !== cursor.year ? ` ${d.year}` : ''}
-              </div>
-              <div className="space-y-1">
-                {onDate(d).map((s) => (
-                  <Chip key={s.id} s={s} compact />
-                ))}
-              </div>
-            </Link>
+              <Link
+                key={ecLabelShort(d)}
+                to={`/schedule/day/${ecPathParam(d)}`}
+                className={`calendar-week-card ${selected ? 'is-selected' : ''}`}
+              >
+                {content}
+              </Link>
             )
           })}
           </div>
@@ -715,6 +842,44 @@ export default function ScheduleCalendar({
               const items = ec ? onDate(ec) : []
               const today = ec ? isToday(ec) : false
               const selected = ec ? sameDate(ec, cursor) : false
+              const cellContent = ec ? (
+                <>
+                  <div
+                    className={`calendar-day-number ${today ? 'is-today' : ''} ${selected ? 'is-selected' : ''}`}
+                  >
+                    {ec.day}
+                  </div>
+                  <div className="calendar-events">
+                    {items.slice(0, 4).map((s) => (
+                      <Chip
+                        key={s.id}
+                        s={s}
+                        compact
+                        onClick={readOnly ? () => setViewing(s) : undefined}
+                      />
+                    ))}
+                    {items.length > 4 && (
+                      <div className="calendar-more-count">
+                        +{items.length - 4} {t('calendar.more')}
+                      </div>
+                    )}
+                  </div>
+                </>
+              ) : null
+
+              if (readOnly) {
+                return (
+                  <div
+                    key={ec ? ecLabelShort(ec) : `blank-${i}`}
+                    onClick={() => ec && setCursor(ec)}
+                    className={`calendar-day-cell is-readonly ${ec ? '' : 'is-empty'} ${selected ? 'is-selected' : ''}`}
+                    aria-current={selected ? 'date' : undefined}
+                  >
+                    {cellContent}
+                  </div>
+                )
+              }
+
               return (
                 <Link
                   key={ec ? ecLabelShort(ec) : `blank-${i}`}
@@ -722,25 +887,7 @@ export default function ScheduleCalendar({
                   className={`calendar-day-cell ${ec ? '' : 'is-empty'} ${selected ? 'is-selected' : ''}`}
                   aria-current={selected ? 'date' : undefined}
                 >
-                  {ec && (
-                    <>
-                      <div
-                        className={`calendar-day-number ${today ? 'is-today' : ''} ${selected ? 'is-selected' : ''}`}
-                      >
-                        {ec.day}
-                      </div>
-                      <div className="calendar-events">
-                        {items.slice(0, 4).map((s) => (
-                          <Chip key={s.id} s={s} compact />
-                        ))}
-                        {items.length > 4 && (
-                          <div className="calendar-more-count">
-                            +{items.length - 4} {t('calendar.more')}
-                          </div>
-                        )}
-                      </div>
-                    </>
-                  )}
+                  {cellContent}
                 </Link>
               )
             })}
@@ -757,82 +904,13 @@ export default function ScheduleCalendar({
           </span>
         ))}
       </div>
-    </div>
-  )
-}
 
-function DayView({ schedules }: { schedules: DailyScheduleEntryDto[] }) {
-  const { t } = useTranslation()
-  const headers = [
-    '#',
-    t('schedules.program'),
-    t('schedules.workContent'),
-    t('schedules.location'),
-    t('schedules.time'),
-    t('schedules.reporter'),
-    t('schedules.cameraman'),
-    t('schedules.status'),
-  ]
-  return (
-    <div className="surface-card calendar-day-table">
-      <table className="data-table">
-        <thead className="bg-slate-50 border-b border-slate-200">
-          <tr>
-            {headers.map(
-              (h) => (
-                <th
-                  key={h}
-                  className="text-left px-3 py-2 font-medium text-slate-600"
-                >
-                  {h}
-                </th>
-              ),
-            )}
-          </tr>
-        </thead>
-        <tbody>
-          {schedules.length === 0 ? (
-            <tr>
-              <td colSpan={8}>
-                <div className="table-empty-state" role="status">
-                  <span className="table-empty-mark" aria-hidden="true">MS</span>
-                  <span>{t('calendar.noSchedulesDay')}</span>
-                </div>
-              </td>
-            </tr>
-          ) : (
-            schedules.map((s, idx) => {
-              const reporters = reporterNames(s)
-              const cameramen = cameramanNames(s)
-              return (
-                <tr key={s.id} className="border-b border-gray-100">
-                  <td className="px-3 py-2 text-slate-800">{idx + 1}</td>
-                  <td className="px-3 py-2 text-slate-800">
-                    {s.programTitle ?? `#${s.programId}`}
-                  </td>
-                  <td className="px-3 py-2 text-slate-800">{s.workContent ?? '—'}</td>
-                  <td className="px-3 py-2 text-slate-800">
-                    {s.locationName ?? `#${s.locationId}`}
-                  </td>
-                  <td className="px-3 py-2 text-slate-800 whitespace-nowrap">
-                    <div className="text-xs text-slate-500">
-                      {ethiopianDate(new Date(s.startTime))}
-                    </div>
-                    {ethiopianRange(s.startTime, s.endTime)}
-                  </td>
-                  <td className="px-3 py-2 text-slate-800">{reporters || '—'}</td>
-                  <td className="px-3 py-2 text-slate-800">{cameramen || '—'}</td>
-                  <td className="px-3 py-2">
-                    <span className={`status-pill ${statusBadgeTone[s.status] ?? 'status-pill--draft'}`}>
-                      {statusKey[s.status] ? t(statusKey[s.status]) : s.status}
-                    </span>
-                  </td>
-                </tr>
-              )
-            })
-          )}
-        </tbody>
-      </table>
+      {viewing && (
+        <ScheduleDetailsModal
+          schedule={viewing}
+          onClose={() => setViewing(null)}
+        />
+      )}
     </div>
   )
 }
