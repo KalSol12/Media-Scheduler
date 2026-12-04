@@ -134,6 +134,7 @@
     "day": "Day",
     "week": "Week",
     "month": "Month",
+    "year": "Year",
     "printReport": "Print Report",
     "filterProgram": "Program",
     "filterLocation": "Location",
@@ -148,7 +149,22 @@
     "more": "more",
     "noSchedulesDay": "No schedules for this day.",
     "weekdaysShort": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
-    "weekdays": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+    "weekdays": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+    "months": [
+      "Meskerem",
+      "Tikimt",
+      "Hidar",
+      "Tahsas",
+      "Tir",
+      "Yekatit",
+      "Megabit",
+      "Miyazya",
+      "Ginbot",
+      "Sene",
+      "Hamle",
+      "Nehase",
+      "Pagume"
+    ]
   },
   "auth": {
     "signIn": "Sign In",
