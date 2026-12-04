@@ -47,7 +47,7 @@ export default function LoginPage() {
     'w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-sm bg-white placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-shadow'
 
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-slate-50 px-4 py-10 sm:px-6">
+    <main className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-slate-50 px-4 py-8 sm:px-6">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="absolute -left-40 -top-40 h-96 w-96 rounded-full bg-indigo-100/70 blur-3xl" />
         <div className="absolute -bottom-48 -right-32 h-[30rem] w-[30rem] rounded-full bg-sky-100/70 blur-3xl" />
@@ -84,7 +84,7 @@ export default function LoginPage() {
                 {t('common.appName')}
               </span>
             </div>
-            <div className="flex items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h1 className="text-2xl font-semibold tracking-tight text-slate-950">
                   {mode === 'login' ? t('auth.signIn') : t('auth.register')}
