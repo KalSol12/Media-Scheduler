@@ -2,10 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
-  closeDate,
   deleteSchedule,
   getSchedulesByDate,
-  reopenDate,
   submitSchedule,
   withdrawSchedule,
 } from '../api/client'
@@ -62,7 +60,6 @@ export default function DaySchedulePage() {
   } | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [containerBusy, setContainerBusy] = useState(false)
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState<DailyScheduleEntryDto | null>(null)
   const [viewing, setViewing] = useState<DailyScheduleEntryDto | null>(null)
@@ -135,26 +132,11 @@ export default function DaySchedulePage() {
   const weekdaysFull = t('calendar.weekdays', {
     returnObjects: true,
   }) as string[]
+  const monthNames = t('calendar.months', {
+    returnObjects: true,
+  }) as string[]
 
   const isClosed = container?.isClosed ?? false
-
-  const toggleClosed = async () => {
-    if (!day) return
-    setContainerBusy(true)
-    setError(null)
-    try {
-      if (isClosed) {
-        await reopenDate(day.year, day.month, day.day)
-      } else {
-        await closeDate(day.year, day.month, day.day)
-      }
-      await refresh()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Update failed')
-    } finally {
-      setContainerBusy(false)
-    }
-  }
 
   const daySchedules = dayEntries.filter(
     (s) =>
@@ -186,15 +168,31 @@ export default function DaySchedulePage() {
     <div className="page-stack day-schedule-page">
       <div className="page-heading">
         <div className="page-heading-copy">
-          <button
-            type="button"
-            onClick={() => navigate(-1)}
-            className="page-back-link"
-          >
-            ← {t('common.back')}
-          </button>
-          <p className="page-eyebrow">{t('common.appName')}</p>
-          <h1>{weekdaysFull[ecWeekdayIndex(day)]}, {ecLabel(day)}</h1>
+          <div className="page-heading-title-row">
+            <button
+              type="button"
+              onClick={() => navigate(-1)}
+              className="page-back-link"
+              aria-label={t('common.back')}
+              title={t('common.back')}
+            >
+              <svg
+                width="17"
+                height="17"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.1"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M19 12H5" />
+                <path d="M12 19l-7-7 7-7" />
+              </svg>
+            </button>
+            <h1>{weekdaysFull[ecWeekdayIndex(day)]}, {ecLabel(day, monthNames)}</h1>
+          </div>
           {isClosed && (
             <span className="status-pill status-pill--rejected">
               {t('daySchedule.closedBadge')}
@@ -202,19 +200,6 @@ export default function DaySchedulePage() {
           )}
         </div>
         <div className="page-heading-actions">
-          {isAdmin && (
-            <button
-              onClick={toggleClosed}
-              disabled={containerBusy}
-              className={`app-button ${isClosed ? 'app-button--secondary' : 'app-button--danger'}`}
-            >
-              {containerBusy
-                ? '…'
-                : isClosed
-                  ? t('daySchedule.reopenDate')
-                  : t('daySchedule.closeDate')}
-            </button>
-          )}
           {!isClosed && (
             <button
               onClick={() => {
