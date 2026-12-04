@@ -1,6 +1,6 @@
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AuthProvider, useAuth } from './auth/AuthContext'
 import LanguageSwitcher from './components/LanguageSwitcher'
 import ApprovalsPage from './pages/ApprovalsPage'
@@ -136,6 +136,62 @@ function PanelLeftSvg({ arrow }: { arrow?: 'left' | 'right' }) {
   )
 }
 
+function CloseSvg() {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M18 6L6 18M6 6l12 12" />
+    </svg>
+  )
+}
+
+function SignOutSvg() {
+  return (
+    <svg
+      width="17"
+      height="17"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <path d="M16 17l5-5-5-5" />
+      <path d="M21 12H9" />
+    </svg>
+  )
+}
+
+function ChevronRightSvg() {
+  return (
+    <svg
+      width="15"
+      height="15"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M9 18l6-6-6-6" />
+    </svg>
+  )
+}
+
 function Shell() {
   const { user, isAdmin, logout } = useAuth()
   const { t } = useTranslation()
@@ -143,13 +199,59 @@ function Shell() {
   const [sidebarOpen, setSidebarOpen] = useState(
     () => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches,
   )
+  const [navTooltip, setNavTooltip] = useState<{
+    label: string
+    top: number
+    left: number
+    pathname: string
+  } | null>(null)
+  const [accountMenuPos, setAccountMenuPos] = useState<{
+    bottom: number
+    left: number
+    width: number
+    pathname: string
+  } | null>(null)
+  const profileBtnRef = useRef<HTMLButtonElement>(null)
+  const accountCardRef = useRef<HTMLDivElement>(null)
+  const accountOpen = accountMenuPos !== null && accountMenuPos.pathname === pathname
 
   useEffect(() => {
     const desktopQuery = window.matchMedia('(min-width: 1024px)')
-    const syncSidebar = (event: MediaQueryListEvent) => setSidebarOpen(event.matches)
+    const syncSidebar = (event: MediaQueryListEvent) => {
+      setSidebarOpen(event.matches)
+      setNavTooltip(null)
+      setAccountMenuPos(null)
+    }
     desktopQuery.addEventListener('change', syncSidebar)
     return () => desktopQuery.removeEventListener('change', syncSidebar)
   }, [])
+
+  useEffect(() => {
+    if (!accountOpen) return
+    const handlePointerDown = (event: MouseEvent) => {
+      const target = event.target as Node
+      if (
+        !accountCardRef.current?.contains(target) &&
+        !profileBtnRef.current?.contains(target)
+      ) {
+        setAccountMenuPos(null)
+      }
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setAccountMenuPos(null)
+      }
+    }
+    const handleResize = () => setAccountMenuPos(null)
+    document.addEventListener('mousedown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
+    window.addEventListener('resize', handleResize)
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('resize', handleResize)
+    }
+  }, [accountOpen])
 
   useEffect(() => {
     if (!sidebarOpen) return
@@ -163,6 +265,20 @@ function Shell() {
     }
     window.addEventListener('keydown', closeOnEscape)
     return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [sidebarOpen])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const mobileQuery = window.matchMedia('(max-width: 1023px)')
+    const syncScrollLock = () => {
+      document.body.style.overflow = sidebarOpen && mobileQuery.matches ? 'hidden' : ''
+    }
+    syncScrollLock()
+    mobileQuery.addEventListener('change', syncScrollLock)
+    return () => {
+      mobileQuery.removeEventListener('change', syncScrollLock)
+      document.body.style.overflow = ''
+    }
   }, [sidebarOpen])
 
   const primaryItems: NavigationItem[] = [
@@ -179,7 +295,14 @@ function Shell() {
       { to: '/audit', label: t('nav.audit'), icon: 'audit' },
     ]
     : []
-  const activeItem = [...primaryItems, ...managementItems].find((item) => pathname === item.to)
+
+  const isNavItemActive = (to: string) => {
+    if (to === '/schedules') return pathname === '/' || pathname === '/schedules'
+    if (to === '/calendar') return pathname === '/calendar' || pathname.startsWith('/schedule/day/')
+    return pathname === to || pathname.startsWith(`${to}/`)
+  }
+
+  const activeItem = [...primaryItems, ...managementItems].find((item) => isNavItemActive(item.to))
   const pageTitle = pathname.startsWith('/schedule/day/')
     ? t('pages.calendar')
     : pathname.startsWith('/print/schedule')
@@ -193,27 +316,74 @@ function Shell() {
     .join('')
     .toUpperCase()
 
+  const showCollapsedTooltip = (el: HTMLElement, label: string) => {
+    if (sidebarOpen || accountOpen || !window.matchMedia('(min-width: 1024px)').matches) return
+    const rect = el.getBoundingClientRect()
+    setNavTooltip({
+      label,
+      top: rect.top + rect.height / 2,
+      left: rect.right + 12,
+      pathname,
+    })
+  }
+
+  const toggleAccountMenu = () => {
+    if (accountOpen) {
+      setAccountMenuPos(null)
+      return
+    }
+    const btn = profileBtnRef.current
+    if (!btn) return
+    const rect = btn.getBoundingClientRect()
+    const isCollapsedDesktop = !sidebarOpen && window.matchMedia('(min-width: 1024px)').matches
+    if (isCollapsedDesktop) {
+      const cardWidth = Math.min(256, window.innerWidth - 24)
+      setAccountMenuPos({
+        bottom: Math.max(12, window.innerHeight - rect.bottom),
+        left: Math.min(rect.right + 12, window.innerWidth - cardWidth - 12),
+        width: cardWidth,
+        pathname,
+      })
+    } else {
+      const cardWidth = Math.min(Math.max(rect.width, 248), window.innerWidth - 24)
+      setAccountMenuPos({
+        bottom: Math.max(12, window.innerHeight - rect.top + 10),
+        left: Math.max(12, Math.min(rect.left, window.innerWidth - cardWidth - 12)),
+        width: cardWidth,
+        pathname,
+      })
+    }
+    setNavTooltip(null)
+  }
+
   const renderLinks = (items: NavigationItem[]) =>
-    items.map((item) => (
-      <NavLink
-        key={item.to}
-        to={item.to}
-        end={item.to === '/schedules'}
-        title={!sidebarOpen ? item.label : undefined}
-        aria-label={item.label}
-        onClick={() => {
-          if (window.matchMedia('(max-width: 1023px)').matches) setSidebarOpen(false)
-        }}
-        className={({ isActive }) =>
-          `app-nav-link ${isActive || (item.to === '/schedules' && pathname === '/') ? 'is-active' : ''}`
-        }
-      >
-        <span className="app-nav-mark" aria-hidden="true">
-          <NavIcon name={item.icon} />
-        </span>
-        <span className="app-nav-label">{item.label}</span>
-      </NavLink>
-    ))
+    items.map((item) => {
+      const active = isNavItemActive(item.to)
+      return (
+        <NavLink
+          key={item.to}
+          to={item.to}
+          end={item.to === '/schedules'}
+          title={!sidebarOpen ? item.label : undefined}
+          aria-label={item.label}
+          aria-current={active ? 'page' : undefined}
+          onMouseEnter={(e) => showCollapsedTooltip(e.currentTarget, item.label)}
+          onMouseLeave={() => setNavTooltip(null)}
+          onFocus={(e) => showCollapsedTooltip(e.currentTarget, item.label)}
+          onBlur={() => setNavTooltip(null)}
+          onClick={() => {
+            setNavTooltip(null)
+            if (window.matchMedia('(max-width: 1023px)').matches) setSidebarOpen(false)
+          }}
+          className={`app-nav-link ${active ? 'is-active' : ''}`}
+        >
+          <span className="app-nav-mark" aria-hidden="true">
+            <NavIcon name={item.icon} />
+          </span>
+          <span className="app-nav-label">{item.label}</span>
+        </NavLink>
+      )
+    })
 
   return (
     <div className={`app-shell ${sidebarOpen ? 'sidebar-open' : 'sidebar-closed'}`}>
@@ -254,10 +424,17 @@ function Shell() {
             <span className="panel-icon-hover">
               <PanelLeftSvg arrow="left" />
             </span>
+            <span className="panel-icon-mobile">
+              <CloseSvg />
+            </span>
           </button>
         </div>
 
-        <nav aria-label={t('common.appName')} className="app-sidebar-nav">
+        <nav
+          aria-label={t('common.appName')}
+          className="app-sidebar-nav"
+          onScroll={() => setNavTooltip(null)}
+        >
           <div className="app-nav-section">
             <p className="app-nav-section-title">{t('nav.workspace')}</p>
             {renderLinks(primaryItems)}
@@ -271,7 +448,19 @@ function Shell() {
         </nav>
 
         <div className="app-sidebar-footer">
-          <div className="app-profile-card">
+          <button
+            ref={profileBtnRef}
+            type="button"
+            onClick={toggleAccountMenu}
+            onMouseEnter={(e) => {
+              if (!sidebarOpen) showCollapsedTooltip(e.currentTarget, user?.fullName ?? t('common.teamMember'))
+            }}
+            onMouseLeave={() => setNavTooltip(null)}
+            className={`app-profile-card ${accountOpen ? 'is-open' : ''}`}
+            aria-haspopup="menu"
+            aria-expanded={accountOpen}
+            aria-label={user?.fullName ?? t('common.teamMember')}
+          >
             <span className="app-avatar" aria-hidden="true">{initials}</span>
             <span className="app-profile-copy">
               <span className="app-profile-name">{user?.fullName}</span>
@@ -279,18 +468,66 @@ function Shell() {
                 {isAdmin ? t('common.admin') : t('common.teamMember')}
               </span>
             </span>
+            <span className="app-profile-chevron" aria-hidden="true">
+              <ChevronRightSvg />
+            </span>
+          </button>
+        </div>
+      </aside>
+      {accountOpen && accountMenuPos && (
+        <div
+          ref={accountCardRef}
+          className="app-account-popover print-hidden"
+          role="menu"
+          aria-label={user?.fullName ?? t('common.teamMember')}
+          style={{
+            bottom: accountMenuPos.bottom,
+            left: accountMenuPos.left,
+            width: accountMenuPos.width,
+          }}
+        >
+          <div className="app-account-header">
+            <span className="app-avatar app-avatar--card" aria-hidden="true">{initials}</span>
+            <div className="app-account-identity">
+              <span className="app-account-name">{user?.fullName}</span>
+              <span className="app-account-meta">
+                {user?.email || (isAdmin ? t('common.admin') : t('common.teamMember'))}
+              </span>
+            </div>
+            <span className="app-account-badge">
+              {isAdmin ? t('common.admin') : t('common.teamMember')}
+            </span>
+          </div>
+
+          <div className="app-account-divider" role="separator" />
+
+          <div className="app-account-group">
             <button
               type="button"
-              onClick={logout}
-              className="app-signout-button"
-              aria-label={t('common.signOut')}
-              title={t('common.signOut')}
+              role="menuitem"
+              onClick={() => {
+                setAccountMenuPos(null)
+                logout()
+              }}
+              className="app-account-item app-account-item--danger"
             >
-              <span aria-hidden="true">↗</span>
+              <span className="app-account-item-icon" aria-hidden="true">
+                <SignOutSvg />
+              </span>
+              <span className="app-account-item-label">{t('common.signOut')}</span>
             </button>
           </div>
         </div>
-      </aside>
+      )}
+      {navTooltip && !sidebarOpen && !accountOpen && navTooltip.pathname === pathname && (
+        <div
+          className="app-nav-tooltip print-hidden"
+          role="tooltip"
+          style={{ top: navTooltip.top, left: navTooltip.left }}
+        >
+          {navTooltip.label}
+        </div>
+      )}
       {sidebarOpen && (
         <button
           type="button"
@@ -312,7 +549,7 @@ function Shell() {
               aria-label={sidebarOpen ? t('common.closeSidebar') : t('common.openSidebar')}
               title={sidebarOpen ? t('common.closeSidebar') : t('common.openSidebar')}
             >
-              <span className="app-menu-icon" aria-hidden="true">
+              <span className={`app-menu-icon ${sidebarOpen ? 'is-open' : ''}`} aria-hidden="true">
                 <span />
                 <span />
                 <span />
@@ -321,6 +558,8 @@ function Shell() {
             <div className="app-mobile-brand">
               <span className="app-brand-mark">MS</span>
               <span className="app-brand-name">{t('common.appName')}</span>
+              <span className="app-mobile-page-sep" aria-hidden="true">/</span>
+              <strong className="app-mobile-page">{pageTitle}</strong>
             </div>
             <div className="app-breadcrumbs">
               <span>{t('common.appName')}</span>
@@ -330,14 +569,6 @@ function Shell() {
           </div>
           <div className="app-topbar-actions">
             <LanguageSwitcher />
-            <span className="app-topbar-divider" aria-hidden="true" />
-            <span className="app-topbar-user">
-              <span className="app-avatar app-avatar--small" aria-hidden="true">{initials}</span>
-              <span>{user?.fullName}</span>
-            </span>
-            <button type="button" onClick={logout} className="app-topbar-signout">
-              {t('common.signOut')}
-            </button>
           </div>
         </header>
 
