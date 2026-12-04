@@ -78,6 +78,7 @@ builder.Services.AddCors(options =>
                 (Uri.TryCreate(origin, UriKind.Absolute, out var uri) &&
                     (uri.IsLoopback || IsPrivateLanHost(uri))));
         }
+        
         else
         {
             policy.WithOrigins(corsOrigins);
