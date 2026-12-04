@@ -12,7 +12,6 @@ import LocationsPage from './pages/LocationsPage'
 import LoginPage from './pages/LoginPage'
 import PrintSchedulePage from './pages/PrintSchedulePage'
 import ProgramsPage from './pages/ProgramsPage'
-import RoleAssignmentsPage from './pages/RoleAssignmentsPage'
 import SchedulesPage from './pages/SchedulesPage'
 
 type NavIconName =
@@ -22,7 +21,6 @@ type NavIconName =
   | 'programs'
   | 'locations'
   | 'employees'
-  | 'roleAssignments'
   | 'audit'
 
 type NavigationItem = { to: string; label: string; icon: NavIconName }
@@ -82,13 +80,6 @@ function NavIcon({ name }: { name: NavIconName }) {
           <circle cx="9" cy="8.5" r="3.2" />
           <path d="M3.5 19c.6-2.9 2.9-4.5 5.5-4.5s4.9 1.6 5.5 4.5" />
           <path d="M16.5 6.5a2.6 2.6 0 0 1 0 5M17.5 14.8c1.9.5 3.3 1.9 3.7 4.2" />
-        </svg>
-      )
-    case 'roleAssignments':
-      return (
-        <svg {...props}>
-          <path d="M12 3l7 3v5c0 4.6-2.9 8.4-7 10-4.1-1.6-7-5.4-7-10V6l7-3z" />
-          <path d="M9.5 12l1.8 1.8 3.4-3.6" />
         </svg>
       )
     case 'audit':
@@ -291,23 +282,21 @@ function Shell() {
       { to: '/programs', label: t('nav.programs'), icon: 'programs' },
       { to: '/locations', label: t('nav.locations'), icon: 'locations' },
       { to: '/employees', label: t('nav.employees'), icon: 'employees' },
-      { to: '/role-assignments', label: t('nav.roleAssignments'), icon: 'roleAssignments' },
       { to: '/audit', label: t('nav.audit'), icon: 'audit' },
     ]
     : []
 
   const isNavItemActive = (to: string) => {
-    if (to === '/schedules') return pathname === '/' || pathname === '/schedules'
-    if (to === '/calendar') return pathname === '/calendar' || pathname.startsWith('/schedule/day/')
+    if (to === '/schedules')
+      return pathname === '/' || pathname === '/schedules' || pathname.startsWith('/schedule/day/')
+    if (to === '/calendar') return pathname === '/calendar'
     return pathname === to || pathname.startsWith(`${to}/`)
   }
 
   const activeItem = [...primaryItems, ...managementItems].find((item) => isNavItemActive(item.to))
-  const pageTitle = pathname.startsWith('/schedule/day/')
-    ? t('pages.calendar')
-    : pathname.startsWith('/print/schedule')
-      ? t('pages.printSchedule')
-      : activeItem?.label ?? t('nav.schedules')
+  const pageTitle = pathname.startsWith('/print/schedule')
+    ? t('pages.printSchedule')
+    : activeItem?.label ?? t('nav.schedules')
 
   const initials = (user?.fullName ?? '?')
     .split(/\s+/)
@@ -616,11 +605,7 @@ function Shell() {
             />
             <Route
               path="/role-assignments"
-              element={
-                <RequireAuth>
-                  <RoleAssignmentsPage />
-                </RequireAuth>
-              }
+              element={<Navigate to="/employees" replace />}
             />
             <Route
               path="/calendar"
