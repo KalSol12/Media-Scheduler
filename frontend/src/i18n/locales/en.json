@@ -123,7 +123,6 @@
     "noReportersAvailable": "No active reporters available",
     "noCameramenAvailable": "No active cameramen available",
     "selectedCount": "{{count}} selected",
-    "personnelSyncFailed": "Schedule saved, but some personnel assignments failed:\n{{details}}",
     "selectPlaceholder": "Select…",
     "confirmDelete": "Delete this schedule?",
     "confirmWithdraw": "Withdraw this schedule?",
@@ -136,6 +135,7 @@
     "month": "Month",
     "year": "Year",
     "printReport": "Print Report",
+    "filters": "Filters",
     "filterProgram": "Program",
     "filterLocation": "Location",
     "filterReporter": "Reporter",
@@ -148,8 +148,24 @@
     "allCameramen": "All cameramen",
     "more": "more",
     "noSchedulesDay": "No schedules for this day.",
-    "weekdaysShort": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
-    "weekdays": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+    "weekdaysShort": [
+      "Mon",
+      "Tue",
+      "Wed",
+      "Thu",
+      "Fri",
+      "Sat",
+      "Sun"
+    ],
+    "weekdays": [
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday",
+      "Saturday",
+      "Sunday"
+    ],
     "months": [
       "Meskerem",
       "Tikimt",
