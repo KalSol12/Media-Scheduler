@@ -20,6 +20,22 @@ export const ecMonthNames = [
   'Pagume',
 ]
 
+export const ecMonthNamesAm = [
+  'መስከረም',
+  'ጥቅምት',
+  'ኅዳር',
+  'ታኅሣሥ',
+  'ጥር',
+  'የካቲት',
+  'መጋቢት',
+  'ሚያዝያ',
+  'ግንቦት',
+  'ሰኔ',
+  'ሐምሌ',
+  'ነሐሴ',
+  'ጳጉሜን',
+]
+
 export interface EcDate {
   year: number
   month: number
@@ -106,9 +122,12 @@ export function ethiopianDate(date: Date): string {
 }
 
 /** "d Month yyyy" e.g. "11 Meskerem 2012" */
-export function ethiopianDateLong(date: Date): string {
+export function ethiopianDateLong(
+  date: Date,
+  monthNames: readonly string[] = ecMonthNames,
+): string {
   const ec = toEthiopic(date)
-  return `${ec.day} ${ecMonthNames[ec.month - 1]} ${ec.year}`
+  return `${ec.day} ${monthNames[ec.month - 1]} ${ec.year}`
 }
 
 /**
@@ -203,8 +222,10 @@ export const ecAddMonths = (ec: EcDate, n: number): EcDate => {
   return { year, month, day: Math.min(ec.day, ecDaysInMonth(year, month)) }
 }
 
-export const ecLabel = (ec: EcDate) =>
-  `${ec.day} ${ecMonthNames[ec.month - 1]} ${ec.year}`
+export const ecLabel = (
+  ec: EcDate,
+  monthNames: readonly string[] = ecMonthNames,
+) => `${ec.day} ${monthNames[ec.month - 1]} ${ec.year}`
 
 export const ecLabelShort = (ec: EcDate) =>
   `${ec.day}/${String(ec.month).padStart(2, '0')}/${ec.year}`
