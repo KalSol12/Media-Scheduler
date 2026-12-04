@@ -19,6 +19,9 @@ export default function ScheduleDetailsModal({
   const weekdaysFull = t('calendar.weekdays', {
     returnObjects: true,
   }) as string[]
+  const monthNames = t('calendar.months', {
+    returnObjects: true,
+  }) as string[]
   const reporters = s.personnel.filter(
     (p) => p.role === PersonnelRole.Reporter,
   )
@@ -38,19 +41,21 @@ export default function ScheduleDetailsModal({
         className="detail-modal bg-white max-w-lg w-full max-h-[85vh] overflow-y-auto p-6"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center justify-between gap-3 mb-4">
           <h2 className="text-lg font-semibold text-slate-900">
             {t('schedules.details')}
           </h2>
           <button
+            type="button"
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600 text-xl leading-none"
+            aria-label={t('common.close')}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 text-xl leading-none"
           >
             ×
           </button>
         </div>
 
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+        <dl className="grid grid-cols-1 sm:grid-cols-[140px_1fr] gap-x-4 gap-y-2 text-sm">
           <dt className="text-slate-500">{t('schedules.program')}</dt>
           <dd className="text-slate-900">{s.programTitle ?? `#${s.programId}`}</dd>
 
@@ -61,7 +66,7 @@ export default function ScheduleDetailsModal({
           <dd className="text-slate-900">
             {(() => {
               const d = new Date(s.startTime)
-              return `${weekdaysFull[localWeekdayIndex(d)]}, ${ethiopianDateLong(d)}`
+              return `${weekdaysFull[localWeekdayIndex(d)]}, ${ethiopianDateLong(d, monthNames)}`
             })()}
           </dd>
 
