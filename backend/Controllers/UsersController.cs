@@ -63,10 +63,12 @@ public class UsersController : ControllerBase
                 .FirstOrDefaultAsync();
         var workRoles = user.EmployeeId == null
             ? new List<int>()
-            : await _context.EmployeeRoleAssignments
+            : (await _context.EmployeeRoleAssignments
                 .Where(r => r.EmployeeId == user.EmployeeId.Value && r.IsActive)
-                .Select(r => (int)r.Role)
-                .ToListAsync();
+                .Select(r => r.Role)
+                .ToListAsync())
+                .Select(r => (int)r)
+                .ToList();
         return new
         {
             id = user.Id,
