@@ -1,4 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Employee } from '../api/types'
 import {
@@ -142,6 +150,374 @@ export function MultiSelectDropdown({
             onChange={onChange}
             emptyText={emptyText}
           />
+        </div>
+      )}
+    </div>
+  )
+}
+
+export interface FilterOption {
+  value: string
+  label: string
+}
+
+export function StatusFilterIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <circle cx="10" cy="10" r="6" stroke="currentColor" strokeWidth="1.6" />
+      <circle cx="10" cy="10" r="1.7" fill="currentColor" />
+    </svg>
+  )
+}
+
+export function ApprovalsFilterIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <circle cx="10" cy="10" r="6" stroke="currentColor" strokeWidth="1.6" />
+      <path
+        d="m7.1 10.2 1.9 1.9 3.9-4.3"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+export function AuditFilterIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <path
+        d="M5 5.5h10M5 10h10M5 14.5h6"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+    </svg>
+  )
+}
+
+export function FilterDropdown({
+  label,
+  icon,
+  value,
+  options,
+  allLabel,
+  onChange,
+  showPrefix = true,
+}: {
+  label: string
+  icon?: ReactNode
+  value: string
+  options: FilterOption[]
+  allLabel?: string
+  onChange: (value: string) => void
+  showPrefix?: boolean
+}) {
+  const { t } = useTranslation()
+  const listId = useId()
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const [activeIndex, setActiveIndex] = useState(0)
+  const [pos, setPos] = useState<{
+    top?: number
+    bottom?: number
+    left: number
+    width: number
+    maxHeight: number
+  } | null>(null)
+  const wrapRef = useRef<HTMLDivElement>(null)
+  const btnRef = useRef<HTMLButtonElement>(null)
+  const searchRef = useRef<HTMLInputElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
+
+  const allItems = useMemo(
+    () =>
+      allLabel === undefined
+        ? options
+        : [{ value: '', label: allLabel }, ...options],
+    [allLabel, options],
+  )
+  const filtered = useMemo(() => {
+    const q = query.trim().toLocaleLowerCase()
+    if (!q) return allItems
+    return allItems.filter((o) => o.label.toLocaleLowerCase().includes(q))
+  }, [allItems, query])
+
+  const selected = allItems.find((o) => o.value === value) ?? allItems[0]
+  const selectedLabel = selected?.label ?? label
+  const searchable = options.length > 6
+
+  useEffect(() => {
+    if (!open) return
+    const update = () => {
+      const r = btnRef.current?.getBoundingClientRect()
+      if (!r) return
+      const width = Math.min(Math.max(r.width, 248), window.innerWidth - 24)
+      const left = Math.max(12, Math.min(r.left, window.innerWidth - width - 12))
+      const spaceBelow = window.innerHeight - r.bottom - 12
+      const spaceAbove = r.top - 12
+      const openUp = spaceBelow < 240 && spaceAbove > spaceBelow
+      const maxHeight = Math.max(
+        160,
+        Math.min(332, openUp ? spaceAbove : spaceBelow),
+      )
+      setPos({
+        ...(openUp
+          ? { bottom: window.innerHeight - r.top + 6 }
+          : { top: r.bottom + 6 }),
+        left,
+        width,
+        maxHeight,
+      })
+    }
+    update()
+
+    const onDown = (e: MouseEvent) => {
+      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    const onScroll = (e: Event) => {
+      // Keep the menu open while its own option list scrolls.
+      if (wrapRef.current?.contains(e.target as Node)) return
+      setOpen(false)
+    }
+    const onResize = () => setOpen(false)
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    window.addEventListener('scroll', onScroll, true)
+    window.addEventListener('resize', onResize)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+      window.removeEventListener('scroll', onScroll, true)
+      window.removeEventListener('resize', onResize)
+    }
+  }, [open])
+
+  useEffect(() => {
+    if (!open) return
+    const frame = requestAnimationFrame(() => {
+      if (searchable) searchRef.current?.focus()
+      else listRef.current?.focus()
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [open, searchable])
+
+  const currentIndex =
+    filtered.length === 0 ? 0 : Math.min(activeIndex, filtered.length - 1)
+
+  useEffect(() => {
+    if (!open) return
+    listRef.current
+      ?.querySelector<HTMLElement>(`[data-index="${currentIndex}"]`)
+      ?.scrollIntoView({ block: 'nearest' })
+  }, [currentIndex, open])
+
+  const openMenu = () => {
+    const index = allItems.findIndex((o) => o.value === value)
+    setQuery('')
+    setActiveIndex(index >= 0 ? index : 0)
+    setOpen(true)
+  }
+
+  const closeMenu = () => setOpen(false)
+
+  const choose = (next: string) => {
+    onChange(next)
+    closeMenu()
+    btnRef.current?.focus()
+  }
+
+  const move = (delta: 1 | -1) => {
+    if (filtered.length === 0) return
+    setActiveIndex((currentIndex + delta + filtered.length) % filtered.length)
+  }
+
+  const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (!open) {
+      if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault()
+        openMenu()
+      }
+      return
+    }
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      move(1)
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      move(-1)
+    } else if (e.key === 'Home') {
+      e.preventDefault()
+      setActiveIndex(0)
+    } else if (e.key === 'End') {
+      e.preventDefault()
+      setActiveIndex(Math.max(filtered.length - 1, 0))
+    } else if (e.key === 'Enter') {
+      e.preventDefault()
+      if (filtered[currentIndex]) choose(filtered[currentIndex].value)
+    } else if (e.key === 'Escape') {
+      e.preventDefault()
+      closeMenu()
+      btnRef.current?.focus()
+    } else if (e.key === 'Tab') {
+      closeMenu()
+    }
+  }
+
+  return (
+    <div ref={wrapRef} className="filter-dropdown" onKeyDown={onKeyDown}>
+      <button
+        ref={btnRef}
+        type="button"
+        className={`filter-dropdown-trigger ${open ? 'is-open' : ''} ${value ? 'is-active' : ''}`}
+        onClick={() => (open ? closeMenu() : openMenu())}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={`${label}: ${selectedLabel}`}
+        title={`${label}: ${selectedLabel}`}
+      >
+        {icon && (
+          <span className="filter-dropdown-icon" aria-hidden="true">
+            {icon}
+          </span>
+        )}
+        <span
+          className={`filter-dropdown-label ${value ? '' : 'is-placeholder'}`}
+        >
+          {value && showPrefix && (
+            <>
+              <span className="filter-dropdown-prefix">{label}</span>
+              <span aria-hidden="true"> · </span>
+            </>
+          )}
+          {selectedLabel}
+        </span>
+        <svg
+          className="filter-dropdown-chevron"
+          width="14"
+          height="14"
+          viewBox="0 0 20 20"
+          fill="none"
+          aria-hidden="true"
+        >
+          <path
+            d="M5 7.5l5 5 5-5"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </button>
+
+      {open && pos && (
+        <div
+          className="filter-dropdown-menu"
+          style={{
+            top: pos.top,
+            bottom: pos.bottom,
+            left: pos.left,
+            width: pos.width,
+            maxHeight: pos.maxHeight,
+          }}
+        >
+          {searchable && (
+            <label className="filter-dropdown-search">
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 20 20"
+                fill="none"
+                aria-hidden="true"
+              >
+                <circle cx="9" cy="9" r="5.4" stroke="currentColor" strokeWidth="1.7" />
+                <path d="m13.2 13.2 3.3 3.3" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+              </svg>
+              <input
+                ref={searchRef}
+                type="text"
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value)
+                  setActiveIndex(0)
+                }}
+                placeholder={t('common.search')}
+                aria-label={t('common.search')}
+                role="combobox"
+                aria-expanded="true"
+                aria-haspopup="listbox"
+                aria-controls={listId}
+                aria-activedescendant={
+                  filtered[currentIndex]
+                    ? `${listId}-${currentIndex}`
+                    : undefined
+                }
+                aria-autocomplete="list"
+                autoComplete="off"
+                spellCheck={false}
+              />
+            </label>
+          )}
+
+          <div
+            id={listId}
+            ref={listRef}
+            className="filter-dropdown-options"
+            role="listbox"
+            aria-label={label}
+            tabIndex={-1}
+            aria-activedescendant={
+              filtered[currentIndex] ? `${listId}-${currentIndex}` : undefined
+            }
+          >
+            {filtered.length === 0 ? (
+              <p className="filter-dropdown-empty">{t('calendar.noMatches')}</p>
+            ) : (
+              filtered.map((option, index) => {
+                const isSelected = option.value === value
+                return (
+                  <button
+                    key={option.value || `${listId}-all`}
+                    id={`${listId}-${index}`}
+                    type="button"
+                    role="option"
+                    aria-selected={isSelected}
+                    data-index={index}
+                    className={`filter-dropdown-option ${isSelected ? 'is-selected' : ''} ${index === currentIndex ? 'is-highlighted' : ''}`}
+                    onMouseEnter={() => setActiveIndex(index)}
+                    onClick={() => choose(option.value)}
+                  >
+                    <span className="filter-dropdown-option-label">
+                      {option.label}
+                    </span>
+                    {isSelected && (
+                      <svg
+                        className="filter-dropdown-check"
+                        width="14"
+                        height="14"
+                        viewBox="0 0 20 20"
+                        fill="none"
+                        aria-hidden="true"
+                      >
+                        <path
+                          d="m4.5 10.5 3.5 3.5 7.5-8"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    )}
+                  </button>
+                )
+              })
+            )}
+          </div>
         </div>
       )}
     </div>
