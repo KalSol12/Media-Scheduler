@@ -205,6 +205,8 @@
     "register": "Register",
     "email": "Email",
     "password": "Password",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
     "fullName": "Full Name",
     "employeeCode": "Employee Code",
     "loginTitle": "Sign in to your account",
