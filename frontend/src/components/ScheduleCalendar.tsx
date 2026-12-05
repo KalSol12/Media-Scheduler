@@ -496,17 +496,6 @@ export default function ScheduleCalendar({
     <div className="calendar-page">
       <header className="calendar-header surface-card" aria-label={title}>
         <div className="calendar-header-left" data-view={view}>
-          <button
-            type="button"
-            className="calendar-icon-btn"
-            onClick={() => navigate(-1)}
-            aria-label={t('common.previous')}
-          >
-            <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <path d="M12.5 5L7.5 10l5 5" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
-
           <div className="calendar-picker-wrap" ref={pickerRef}>
             <button
               type="button"
@@ -736,19 +725,19 @@ export default function ScheduleCalendar({
             )}
           </div>
 
-          <button
-            type="button"
-            className="calendar-icon-btn"
-            onClick={() => navigate(1)}
-            aria-label={t('common.next')}
-          >
-            <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <path d="M7.5 5l5 5-5 5" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
         </div>
 
         <div className="calendar-header-right">
+          <button
+            type="button"
+            className="calendar-icon-btn"
+            onClick={() => navigate(-1)}
+            aria-label={t('common.previous')}
+          >
+            <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M12.5 5L7.5 10l5 5" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
           <div className="calendar-view-toggle" role="group" aria-label={title}>
             {(['week', 'month', 'year'] as View[]).map((v) => (
               <button
@@ -768,6 +757,16 @@ export default function ScheduleCalendar({
             onClick={() => setCursor(todayEc)}
           >
             {t('common.today')}
+          </button>
+          <button
+            type="button"
+            className="calendar-icon-btn"
+            onClick={() => navigate(1)}
+            aria-label={t('common.next')}
+          >
+            <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M7.5 5l5 5-5 5" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
           </button>
           {showContentFilters && (
             <button
