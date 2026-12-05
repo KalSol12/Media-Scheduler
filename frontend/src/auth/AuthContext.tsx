@@ -12,6 +12,7 @@ interface AuthState {
   user: AuthUser | null
   loading: boolean
   isAdmin: boolean
+  isViewOnly: boolean
   login: (email: string, password: string) => Promise<void>
   logout: () => void
 }
@@ -20,6 +21,7 @@ const AuthContext = createContext<AuthState>({
   user: null,
   loading: true,
   isAdmin: false,
+  isViewOnly: false,
   login: async () => {},
   logout: () => {},
 })
@@ -56,6 +58,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         loading,
         isAdmin: user?.roles.includes('Admin') ?? false,
+        isViewOnly:
+          !(user?.roles.includes('Admin') ?? false) &&
+          ((user?.roles.includes('Manager') ?? false) ||
+            (user?.roles.includes('AssistantManager') ?? false)),
         login,
         logout,
       }}

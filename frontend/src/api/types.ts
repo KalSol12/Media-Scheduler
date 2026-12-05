@@ -23,6 +23,7 @@ export interface Employee {
 export const PersonnelRole = {
   Reporter: 1,
   Cameraman: 2,
+  Director: 3,
 } as const
 export type PersonnelRole = (typeof PersonnelRole)[keyof typeof PersonnelRole]
 

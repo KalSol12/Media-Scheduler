@@ -159,6 +159,46 @@ export const register = (data: {
 }) => post<{ message: string }>('/auth/register', data)
 export const getMe = () => get<AuthUser>('/auth/me')
 
+// Users (admin-managed accounts)
+export interface AppUser {
+  id: string
+  email: string | null
+  fullName: string
+  phoneNumber: string | null
+  employeeId: number | null
+  employeeCode: string | null
+  roles: string[]
+  workRoles: number[]
+  isActive: boolean
+}
+export interface CreateUserPayload {
+  email: string
+  fullName: string
+  phoneNumber?: string
+  employeeCode?: string
+  roles?: string[]
+  workRoles?: number[]
+  password?: string
+}
+export interface UpdateUserPayload {
+  fullName: string
+  phoneNumber?: string
+  employeeCode?: string
+  roles?: string[]
+  workRoles?: number[]
+  isActive: boolean
+}
+export interface CreateUserResponse {
+  user: AppUser
+  generatedPassword: string | null
+}
+export const getUsers = () => get<AppUser[]>('/users')
+export const getUserRoles = () => get<string[]>('/users/roles')
+export const createUser = (data: CreateUserPayload) =>
+  post<CreateUserResponse>('/users', data)
+export const updateUser = (id: string, data: UpdateUserPayload) =>
+  put<AppUser>(`/users/${id}`, data)
+
 // ScheduleRevisions
 export interface ScheduleRevision {
   id: number

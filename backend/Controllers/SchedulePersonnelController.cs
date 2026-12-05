@@ -141,9 +141,11 @@ namespace MediaScheduler.Api.Controllers
             if (ra.Employee == null || !ra.Employee.IsActive)
                 return BadRequest(new { message = "This employee is inactive" });
 
-            // Employees may only self-assign the Reporter role; cameramen are
-            // assigned by administrators during review.
-            if (ra.Role == PersonnelRole.Cameraman && !IsAdmin)
+            // Employees may only self-assign the Reporter role; cameramen and
+            // directors are assigned by administrators during review.
+            if ((ra.Role == PersonnelRole.Cameraman
+                    || ra.Role == PersonnelRole.Director)
+                && !IsAdmin)
                 return Forbid();
 
             // Duplicate guard: same employee under the same role on this schedule

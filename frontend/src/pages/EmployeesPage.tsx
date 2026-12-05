@@ -16,7 +16,11 @@ interface EmployeeRow extends Employee {
   roles: PersonnelRole[]
 }
 
-const ALL_ROLES: PersonnelRole[] = [PersonnelRole.Reporter, PersonnelRole.Cameraman]
+const ALL_ROLES: PersonnelRole[] = [
+  PersonnelRole.Reporter,
+  PersonnelRole.Cameraman,
+  PersonnelRole.Director,
+]
 
 export default function EmployeesPage() {
   const { t } = useTranslation()
@@ -24,6 +28,7 @@ export default function EmployeesPage() {
   const roleLabels: Record<PersonnelRole, string> = {
     [PersonnelRole.Reporter]: t('roles.reporter'),
     [PersonnelRole.Cameraman]: t('roles.cameraman'),
+    [PersonnelRole.Director]: t('roles.director'),
   }
 
   const fields: FieldConfig[] = [
@@ -119,7 +124,7 @@ export default function EmployeesPage() {
                 {row.roles.map((r) => (
                   <span
                     key={r}
-                    className={`role-pill ${r === PersonnelRole.Cameraman ? 'role-pill--cameraman' : 'role-pill--reporter'}`}
+                    className={`role-pill ${r === PersonnelRole.Cameraman ? 'role-pill--cameraman' : r === PersonnelRole.Director ? 'role-pill--director' : 'role-pill--reporter'}`}
                   >
                     {roleLabels[r]}
                   </span>

@@ -28,6 +28,9 @@ export default function ScheduleDetailsModal({
   const cameramen = s.personnel.filter(
     (p) => p.role === PersonnelRole.Cameraman,
   )
+  const directors = s.personnel.filter(
+    (p) => p.role === PersonnelRole.Director,
+  )
 
   const names = (list: typeof reporters) =>
     list.map((p) => p.employeeName ?? `#${p.employeeRoleAssignmentId}`).join(', ') || '—'
@@ -98,6 +101,9 @@ export default function ScheduleDetailsModal({
 
           <dt className="text-slate-500">{t('schedules.cameraman')}</dt>
           <dd className="text-slate-900">{names(cameramen)}</dd>
+
+          <dt className="text-slate-500">{t('schedules.director')}</dt>
+          <dd className="text-slate-900">{names(directors)}</dd>
         </dl>
 
         {s.approval && (

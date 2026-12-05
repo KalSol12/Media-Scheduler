@@ -13,6 +13,7 @@ import LoginPage from './pages/LoginPage'
 import PrintSchedulePage from './pages/PrintSchedulePage'
 import ProgramsPage from './pages/ProgramsPage'
 import SchedulesPage from './pages/SchedulesPage'
+import UsersPage from './pages/UsersPage'
 
 type NavIconName =
   | 'schedules'
@@ -21,6 +22,7 @@ type NavIconName =
   | 'programs'
   | 'locations'
   | 'employees'
+  | 'users'
   | 'audit'
 
 type NavigationItem = { to: string; label: string; icon: NavIconName }
@@ -80,6 +82,14 @@ function NavIcon({ name }: { name: NavIconName }) {
           <circle cx="9" cy="8.5" r="3.2" />
           <path d="M3.5 19c.6-2.9 2.9-4.5 5.5-4.5s4.9 1.6 5.5 4.5" />
           <path d="M16.5 6.5a2.6 2.6 0 0 1 0 5M17.5 14.8c1.9.5 3.3 1.9 3.7 4.2" />
+        </svg>
+      )
+    case 'users':
+      return (
+        <svg {...props}>
+          <circle cx="12" cy="8" r="3.5" />
+          <path d="M5 20c.8-3.5 3.6-5.5 7-5.5s6.2 2 7 5.5" />
+          <path d="M17.5 4.5l1.5 1.5 3-3" />
         </svg>
       )
     case 'audit':
@@ -282,6 +292,7 @@ function Shell() {
       { to: '/programs', label: t('nav.programs'), icon: 'programs' },
       { to: '/locations', label: t('nav.locations'), icon: 'locations' },
       { to: '/employees', label: t('nav.employees'), icon: 'employees' },
+      { to: '/users', label: t('nav.users'), icon: 'users' },
       { to: '/audit', label: t('nav.audit'), icon: 'audit' },
     ]
     : []
@@ -304,6 +315,14 @@ function Shell() {
     .slice(0, 2)
     .join('')
     .toUpperCase()
+
+  const roleBadge = isAdmin
+    ? t('common.admin')
+    : user?.roles.includes('Manager')
+      ? t('roles.manager')
+      : user?.roles.includes('AssistantManager')
+        ? t('roles.assistantManager')
+        : t('common.teamMember')
 
   const showCollapsedTooltip = (el: HTMLElement, label: string) => {
     if (sidebarOpen || accountOpen || !window.matchMedia('(min-width: 1024px)').matches) return
@@ -454,7 +473,7 @@ function Shell() {
             <span className="app-profile-copy">
               <span className="app-profile-name">{user?.fullName}</span>
               <span className="app-profile-role">
-                {isAdmin ? t('common.admin') : t('common.teamMember')}
+                {roleBadge}
               </span>
             </span>
             <span className="app-profile-chevron" aria-hidden="true">
@@ -480,11 +499,11 @@ function Shell() {
             <div className="app-account-identity">
               <span className="app-account-name">{user?.fullName}</span>
               <span className="app-account-meta">
-                {user?.email || (isAdmin ? t('common.admin') : t('common.teamMember'))}
+                {user?.email || roleBadge}
               </span>
             </div>
             <span className="app-account-badge">
-              {isAdmin ? t('common.admin') : t('common.teamMember')}
+              {roleBadge}
             </span>
           </div>
 
@@ -600,6 +619,14 @@ function Shell() {
               element={
                 <RequireAuth>
                   <EmployeesPage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/users"
+              element={
+                <RequireAuth>
+                  <UsersPage />
                 </RequireAuth>
               }
             />

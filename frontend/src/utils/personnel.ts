@@ -12,3 +12,6 @@ export const reporterNames = (s: DailyScheduleEntryDto) =>
 
 export const cameramanNames = (s: DailyScheduleEntryDto) =>
   personnelNames(s, PersonnelRole.Cameraman)
+
+export const directorNames = (s: DailyScheduleEntryDto) =>
+  personnelNames(s, PersonnelRole.Director)

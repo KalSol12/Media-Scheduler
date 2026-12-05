@@ -5,6 +5,7 @@ using MediaScheduler.Api.Dtos;
 using MediaScheduler.Api.Models;
 using MediaScheduler.Api.Services;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using System.Security.Claims;
 
 namespace MediaScheduler.Api.Controllers;
@@ -16,11 +17,18 @@ public class SchedulesController : ControllerBase
 {
     private readonly ApplicationDbContext _context;
     private readonly ConflictDetectionService _conflictDetection;
+    private readonly UserManager<ApplicationUser> _userManager;
+    private int? _crewEmployeeId;
+    private bool _crewResolved;
 
-    public SchedulesController(ApplicationDbContext context, ConflictDetectionService conflictDetection)
+    public SchedulesController(
+        ApplicationDbContext context,
+        ConflictDetectionService conflictDetection,
+        UserManager<ApplicationUser> userManager)
     {
         _context = context;
         _conflictDetection = conflictDetection;
+        _userManager = userManager;
     }
 
     private string Actor => User.Identity?.Name ?? "System";
@@ -29,6 +37,44 @@ public class SchedulesController : ControllerBase
         User.FindFirstValue(ClaimTypes.NameIdentifier);
 
     private bool IsAdmin => User.IsInRole("Admin");
+
+    // Manager and AssistantManager can view everything but change nothing.
+    private bool IsViewOnly =>
+        !IsAdmin
+        && (User.IsInRole("Manager") || User.IsInRole("AssistantManager"));
+
+    // Users whose linked Employee record holds an active Cameraman or
+    // Director assignment only see schedules they own or are assigned to.
+    // Returns the restricting EmployeeId, or null when unrestricted.
+    private async Task<int?> CrewEmployeeIdAsync()
+    {
+        if (_crewResolved) return _crewEmployeeId;
+        _crewResolved = true;
+        var userId = CurrentUserId;
+        if (userId == null) return null;
+        var user = await _userManager.FindByIdAsync(userId);
+        if (user?.EmployeeId == null) return null;
+        var restricted = await _context.EmployeeRoleAssignments.AnyAsync(r =>
+            r.EmployeeId == user.EmployeeId.Value && r.IsActive
+            && (r.Role == PersonnelRole.Cameraman
+                || r.Role == PersonnelRole.Director));
+        _crewEmployeeId = restricted ? user.EmployeeId : null;
+        return _crewEmployeeId;
+    }
+
+    private async Task<IQueryable<DailyScheduleEntry>> VisibleEntriesAsync()
+    {
+        var query = _context.DailyScheduleEntries.AsQueryable();
+        if (IsAdmin || IsViewOnly) return query;
+        var employeeId = await CrewEmployeeIdAsync();
+        if (employeeId == null) return query;
+        var userId = CurrentUserId;
+        return query.Where(s =>
+            s.OwnerUserId == userId
+            || s.Personnel.Any(sp =>
+                sp.EmployeeRoleAssignment != null
+                && sp.EmployeeRoleAssignment.EmployeeId == employeeId.Value));
+    }
 
     // Only the owner (or an admin) may modify a entry, and only while it is
     // still a Draft. Submitted/approved/rejected schedules are read-only.
@@ -84,11 +130,14 @@ public class SchedulesController : ControllerBase
                 errors.Add("This employee is inactive");
                 continue;
             }
-            // Employees may only self-assign the Reporter role; cameramen are
-            // assigned by administrators (mirrors SchedulePersonnelController).
-            if (ra.Role == PersonnelRole.Cameraman && !IsAdmin)
+            // Employees may only self-assign the Reporter role; cameramen and
+            // directors are assigned by administrators (mirrors
+            // SchedulePersonnelController).
+            if ((ra.Role == PersonnelRole.Cameraman
+                    || ra.Role == PersonnelRole.Director)
+                && !IsAdmin)
             {
-                errors.Add("Only admins can assign cameramen");
+                errors.Add("Only admins can assign cameramen or directors");
                 continue;
             }
 
@@ -122,8 +171,9 @@ public class SchedulesController : ControllerBase
         return (personnel, null);
     }
 
-    private IQueryable<ScheduleDto> ProjectToDto()
-        => _context.DailyScheduleEntries.Select(s => new ScheduleDto
+    private IQueryable<ScheduleDto> ProjectToDto(
+        IQueryable<DailyScheduleEntry> source)
+        => source.Select(s => new ScheduleDto
         {
             Id = s.Id,
             ProgramId = s.ProgramId,
@@ -177,7 +227,7 @@ public class SchedulesController : ControllerBase
     // per-endpoint (owner-or-admin, Draft-only edits).
     [HttpGet]
     public async Task<ActionResult<IEnumerable<ScheduleDto>>> GetSchedules()
-        => Ok(await ProjectToDto().ToListAsync());
+        => Ok(await ProjectToDto(await VisibleEntriesAsync()).ToListAsync());
 
     // GET: api/schedules/my — schedules created by the current user
     [HttpGet("my")]
@@ -185,8 +235,8 @@ public class SchedulesController : ControllerBase
     {
         var userId = CurrentUserId;
         if (userId == null) return Unauthorized();
-        return Ok(await ProjectToDto()
-            .Where(s => s.OwnerUserId == userId)
+        return Ok(await ProjectToDto(_context.DailyScheduleEntries
+                .Where(s => s.OwnerUserId == userId))
             .ToListAsync());
     }
 
@@ -194,7 +244,7 @@ public class SchedulesController : ControllerBase
     [HttpGet("{id}")]
     public async Task<ActionResult<ScheduleDto>> GetSchedule(int id)
     {
-        var entry = await ProjectToDto()
+        var entry = await ProjectToDto(await VisibleEntriesAsync())
             .FirstOrDefaultAsync(s => s.Id == id);
         if (entry == null) return NotFound();
         return Ok(entry);
@@ -204,6 +254,8 @@ public class SchedulesController : ControllerBase
     [HttpPost]
     public async Task<ActionResult<ScheduleDto>> CreateSchedule(DailyScheduleEntry entry)
     {
+        if (IsViewOnly) return Forbid();
+
         // Conflict detection before save
         var conflicts = await _conflictDetection.DetectConflictsAsync(entry);
         if (conflicts.Any())
@@ -259,7 +311,7 @@ public class SchedulesController : ControllerBase
         // Validate and attach personnel atomically — a bad assignment rejects
         // the whole save before anything is written.
         var (newPersonnel, personnelError) = await ResolvePersonnelAsync(entry);
-        if (personnelError != null) return personnelError;
+        if (newPersonnel == null) return personnelError!;
         foreach (var p in newPersonnel)
             entry.Personnel.Add(p);
 
@@ -269,7 +321,8 @@ public class SchedulesController : ControllerBase
             $"ProgramId={entry.ProgramId}, LocationId={entry.LocationId}");
         await _context.SaveChangesAsync();
 
-        var dto = await ProjectToDto()
+        var dto = await ProjectToDto(_context.DailyScheduleEntries
+                .Where(s => s.Id == entry.Id))
             .FirstAsync(s => s.Id == entry.Id);
         return CreatedAtAction(nameof(GetSchedule), new { id = entry.Id }, dto);
     }
@@ -279,6 +332,7 @@ public class SchedulesController : ControllerBase
     public async Task<IActionResult> UpdateSchedule(int id, DailyScheduleEntry entry)
     {
         if (id != entry.Id) return BadRequest();
+        if (IsViewOnly) return Forbid();
 
         var existing = await _context.DailyScheduleEntries.FindAsync(id);
         if (existing == null) return NotFound();
@@ -341,20 +395,21 @@ public class SchedulesController : ControllerBase
         // Validate requested personnel up-front — any invalid/conflicting
         // assignment rejects the whole update before anything is written.
         var (newPersonnel, personnelError) = await ResolvePersonnelAsync(entry);
-        if (personnelError != null) return personnelError;
+        if (newPersonnel == null) return personnelError!;
 
         // Replace personnel rows in the same SaveChanges as the entry update.
-        // Non-admins cannot touch cameraman assignments (admin review-stage
-        // assignments are preserved); admins replace the full set.
+        // Non-admins cannot touch cameraman/director assignments (admin
+        // review-stage assignments are preserved); admins replace the full set.
         var existingPersonnel = await _context.DailyScheduleEntryPersonnel
             .Include(sp => sp.EmployeeRoleAssignment)
             .Where(sp => sp.DailyScheduleEntryId == id)
             .ToListAsync();
         foreach (var sp in existingPersonnel)
         {
-            var keepCameraman = !IsAdmin
-                && sp.EmployeeRoleAssignment?.Role == PersonnelRole.Cameraman;
-            if (!keepCameraman)
+            var keepAdminAssigned = !IsAdmin
+                && (sp.EmployeeRoleAssignment?.Role == PersonnelRole.Cameraman
+                    || sp.EmployeeRoleAssignment?.Role == PersonnelRole.Director);
+            if (!keepAdminAssigned)
                 _context.DailyScheduleEntryPersonnel.Remove(sp);
         }
         foreach (var p in newPersonnel)
@@ -414,6 +469,7 @@ public class SchedulesController : ControllerBase
     [HttpPost("{id}/submit")]
     public async Task<IActionResult> SubmitSchedule(int id, [FromBody] StatusCommentRequest? request)
     {
+        if (IsViewOnly) return Forbid();
         var entry = await _context.DailyScheduleEntries
             .Include(s => s.Personnel)
             .FirstOrDefaultAsync(s => s.Id == id);
@@ -452,6 +508,7 @@ public class SchedulesController : ControllerBase
     [HttpPost("{id}/withdraw")]
     public async Task<IActionResult> WithdrawSchedule(int id, [FromBody] StatusCommentRequest? request)
     {
+        if (IsViewOnly) return Forbid();
         var entry = await _context.DailyScheduleEntries.FindAsync(id);
         if (entry == null) return NotFound();
         if (!IsOwnerOrAdmin(entry, CurrentUserId, IsAdmin))
@@ -474,6 +531,7 @@ public class SchedulesController : ControllerBase
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteSchedule(int id)
     {
+        if (IsViewOnly) return Forbid();
         var entry = await _context.DailyScheduleEntries.FindAsync(id);
         if (entry == null) return NotFound();
         // Draft/ChangesRequested-only for owners; admins may delete any status
@@ -513,7 +571,7 @@ public class SchedulesController : ControllerBase
         // Filter to the EC date by the stored "dd/MM/yyyy" label (in memory —
         // the DTO's EthiopianDate fallback isn't SQL-translatable)
         var dateLabel = $"{day:D2}/{month:D2}/{year}";
-        var all = await ProjectToDto().ToListAsync();
+        var all = await ProjectToDto(await VisibleEntriesAsync()).ToListAsync();
         var dayEntries = all
             .Where(s => s.EthiopianDate == dateLabel)
             .OrderBy(s => s.StartTime)

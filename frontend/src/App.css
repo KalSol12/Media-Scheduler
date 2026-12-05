@@ -1633,6 +1633,36 @@
   background: #e0f4ed;
 }
 
+.role-pill--director {
+  color: #8a4b08;
+  background: #fdf0dd;
+}
+
+.role-pill--login {
+  color: #4b3f8f;
+  background: #f0edfb;
+}
+
+.user-password-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.user-password-value {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.06);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  user-select: all;
+}
+
 .schedule-form-heading {
   display: flex;
   grid-column: 1 / -1;
@@ -1763,6 +1793,18 @@
 
 .calendar-period-chevron.is-open {
   transform: rotate(180deg);
+}
+
+.calendar-ec-badge {
+  align-self: center;
+  padding: 2px 7px;
+  color: var(--app-muted);
+  background: #eef1f6;
+  border-radius: 7px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.4;
 }
 
 .calendar-nav-arrows {
@@ -3392,6 +3434,56 @@
 
   .calendar-header-left[data-view] .calendar-period-trigger {
     min-width: 0;
+  }
+
+  /* Mobile: two-row header — row 1 = date picker + Today, row 2 = ‹ toggle › */
+  .calendar-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-areas:
+      "picker picker today"
+      "prev toggle next";
+    align-items: center;
+    column-gap: 8px;
+    row-gap: 10px;
+  }
+
+  .calendar-header-left,
+  .calendar-header-right {
+    display: contents;
+  }
+
+  .calendar-picker-wrap {
+    grid-area: picker;
+    min-width: 0;
+  }
+
+  .calendar-today-btn {
+    grid-area: today;
+    justify-self: end;
+  }
+
+  .calendar-nav-prev {
+    grid-area: prev;
+    justify-self: start;
+    width: 40px;
+    height: 40px;
+    background: #eef1f6;
+    border-radius: 50%;
+  }
+
+  .calendar-view-toggle {
+    grid-area: toggle;
+    justify-self: center;
+  }
+
+  .calendar-nav-next {
+    grid-area: next;
+    justify-self: end;
+    width: 40px;
+    height: 40px;
+    background: #eef1f6;
+    border-radius: 50%;
   }
 
   .calendar-nav-arrows {

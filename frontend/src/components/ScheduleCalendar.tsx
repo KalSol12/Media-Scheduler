@@ -114,7 +114,7 @@ export default function ScheduleCalendar({
   readOnly?: boolean
 }) {
   const { t } = useTranslation()
-  const [view, setView] = useState<View>('month')
+  const [view, setView] = useState<View>('week')
   const [todayEc] = useState<EcDate>(() => toEthiopic(new Date()))
   const [cursor, setCursor] = useState<EcDate>(() => todayEc)
   const [pickerOpen, setPickerOpen] = useState(false)
@@ -133,6 +133,7 @@ export default function ScheduleCalendar({
   const [fLocation, setFLocation] = useState('')
   const [fReporter, setFReporter] = useState('')
   const [fCameraman, setFCameraman] = useState('')
+  const [fDirector, setFDirector] = useState('')
   const [fStatus, setFStatus] = useState('')
 
   const refresh = useCallback(async () => {
@@ -202,10 +203,15 @@ export default function ScheduleCalendar({
           const emp = employees.find((e) => e.id === Number(fCameraman))
           if (!emp || names !== emp.fullName) return false
         }
+        if (fDirector) {
+          const names = personnelName(s, PersonnelRole.Director)
+          const emp = employees.find((e) => e.id === Number(fDirector))
+          if (!emp || names !== emp.fullName) return false
+        }
         return true
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [schedules, fProgram, fLocation, fStatus, fReporter, fCameraman, employees],
+    [schedules, fProgram, fLocation, fStatus, fReporter, fCameraman, fDirector, employees],
   )
 
   const onDate = (ec: EcDate) =>
@@ -347,6 +353,7 @@ export default function ScheduleCalendar({
             >
               <span className="calendar-period-month">{periodPrimary}</span>
               {periodYear !== '' && <span className="calendar-period-year">{periodYear}</span>}
+              <span className="calendar-ec-badge">EC</span>
               <svg
                 className={`calendar-period-chevron ${pickerOpen ? 'is-open' : ''}`}
                 width="16"
@@ -569,7 +576,14 @@ export default function ScheduleCalendar({
         <div className="calendar-header-right">
           <button
             type="button"
-            className="calendar-icon-btn"
+            className="calendar-today-btn"
+            onClick={() => setCursor(todayEc)}
+          >
+            {t('common.today')}
+          </button>
+          <button
+            type="button"
+            className="calendar-icon-btn calendar-nav-prev"
             onClick={() => navigate(-1)}
             aria-label={t('common.previous')}
           >
@@ -592,7 +606,7 @@ export default function ScheduleCalendar({
           </div>
           <button
             type="button"
-            className="calendar-icon-btn"
+            className="calendar-icon-btn calendar-nav-next"
             onClick={() => navigate(1)}
             aria-label={t('common.next')}
           >
@@ -651,6 +665,19 @@ export default function ScheduleCalendar({
           className={selectCls}
         >
           <option value="">{t('calendar.allCameramen')}</option>
+          {employees.map((e) => (
+            <option key={e.id} value={e.id}>
+              {e.fullName}
+            </option>
+          ))}
+        </select>
+        <select
+          value={fDirector}
+          aria-label={t('calendar.filterDirector')}
+          onChange={(e) => setFDirector(e.target.value)}
+          className={selectCls}
+        >
+          <option value="">{t('calendar.allDirectors')}</option>
           {employees.map((e) => (
             <option key={e.id} value={e.id}>
               {e.fullName}

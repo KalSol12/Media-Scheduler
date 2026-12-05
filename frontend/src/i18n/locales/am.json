@@ -8,6 +8,7 @@
     "programs": "ፕሮግራሞች",
     "locations": "ቦታዎች",
     "employees": "ሰራተኞች",
+    "users": "ተጠቃሚዎች",
     "roleAssignments": "የሚና ምደባዎች",
     "audit": "ኦዲት"
   },
@@ -62,7 +63,10 @@
   },
   "roles": {
     "reporter": "ጋዜጠኛ",
-    "cameraman": "ካሜራማን"
+    "cameraman": "ካሜራማን",
+    "director": "ዳይሬክተር",
+    "manager": "ሥራ አስኪያጅ",
+    "assistantManager": "ረዳት ሥራ አስኪያጅ"
   },
   "pages": {
     "schedules": "መርሐግብሮች",
@@ -90,6 +94,7 @@
     "section": "ክፍል",
     "reporter": "ጋዜጠኛ",
     "cameraman": "ካሜራማን",
+    "director": "ዳይሬክተር",
     "status": "ሁኔታ",
     "preparedBy": "የዘጋጀው",
     "ethiopianDate": "የኢትዮጵያ ቀን መቁጠሪያ",
@@ -120,8 +125,10 @@
     "noPersonnel": "ምንም ሰራተኛ አልተመደበም።",
     "selectReporters": "ጋዜጠኞች",
     "selectCameramen": "ካሜራማኖች",
+    "selectDirectors": "ዳይሬክተሮች",
     "noReportersAvailable": "ምንም ንቁ ጋዜጠኞች የሉም",
     "noCameramenAvailable": "ምንም ንቁ ካሜራማኖች የሉም",
+    "noDirectorsAvailable": "ምንም ንቁ ዳይሬክተሮች የሉም",
     "selectedCount": "{{count}} ተመርጠዋል",
     "personnelSyncFailed": "መርሐግቡር ተቀምጧል፣ ግን አንዳንድ የሰው ሀይል ምደባዎች አልተሳኩም:\n{{details}}",
     "selectPlaceholder": "ምረጥ…",
@@ -141,12 +148,14 @@
     "filterLocation": "ቦታ",
     "filterReporter": "ጋዜጠኛ",
     "filterCameraman": "ካሜራማን",
+    "filterDirector": "ዳይሬክተር",
     "filterStatus": "ሁኔታ",
     "allStatuses": "ሁሉም ሁኔታዎች",
     "allPrograms": "ሁሉም ፕሮግራሞች",
     "allLocations": "ሁሉም ቦታዎች",
     "allReporters": "ሁሉም ጋዜጠኞች",
     "allCameramen": "ሁሉም ካሜራማኖች",
+    "allDirectors": "ሁሉም ዳይሬክተሮች",
     "more": "ተጨማሪ",
     "noSchedulesDay": "በዚህ ቀን ምንም መርሐግብሮች የሉም።",
     "weekdays": [
@@ -229,7 +238,25 @@
     "selectedCount": "{{count}} ተመርጠዋል",
     "saveCameramen": "አስቀምጥ",
     "noCameramenAvailable": "ምንም ካሜራማን አይገኝም",
-    "noActiveCameramanRole": "ሰራተኛው ንቁ የካሜራማን ሚና የለውም"
+    "noActiveCameramanRole": "ሰራተኛው ንቁ የካሜራማን ሚና የለውም",
+    "assignDirectors": "ዳይሬክተሮችን ይመድቡ",
+    "selectDirector": "ዳይሬክተር ይምረጡ…",
+    "noDirectorsAvailable": "ምንም ዳይሬክተር አይገኝም",
+    "noActiveDirectorRole": "ሰራተኛው ንቁ የዳይሬክተር ሚና የለውም"
+  },
+  "users": {
+    "phoneNumber": "ስልክ ቁጥር",
+    "employeeCode": "የሰራተኛ ኮድ",
+    "password": "የይለፍ ቃል",
+    "passwordAuto": "ራስ-ሰር ለማመንጨት ባዶ ይተው",
+    "passwordHint": "ከመፍጠሩ በኋላ አንዴ ብቻ ይታያል — ለተጠቃሚው በእጅ ያጋሩት።",
+    "loginRole": "የመግቢያ ሚና",
+    "workRoles": "የሥራ ሚናዎች",
+    "workRolesHint": "የመርሐግብር ቡድን ሚናዎች (ጋዜጠኛ / ካሜራማን / ዳይሬክተር)። የሰራተኛ ኮድ ያስፈልጋል።",
+    "generatedPasswordTitle": "መለያ ተፈጥሯል — ይህን የይለፍ ቃል ያጋሩ",
+    "generatedPasswordHint": "ይህን የይለፍ ቃል ለ{{email}} ይስጡ። አንዴ ብቻ ይታያል።",
+    "copyPassword": "ቅዳ",
+    "copied": "ተቀድቷል!"
   },
   "daySchedule": {
     "closedBadge": "ተዘግቷል",

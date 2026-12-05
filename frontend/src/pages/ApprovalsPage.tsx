@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   createApproval,
@@ -9,7 +9,7 @@ import {
   getSchedules,
 } from '../api/client'
 import { MultiSelectDropdown } from '../components/schedulePickers'
-import { cameramanNames, reporterNames } from '../utils/personnel'
+import { directorNames, cameramanNames, reporterNames } from '../utils/personnel'
 import {
   ecLabel,
   ecWeekdayIndex,
@@ -73,14 +73,17 @@ export default function ApprovalsPage() {
     Record<number, { decision: string; comments: string }>
   >({})
   const [savingId, setSavingId] = useState<number | null>(null)
-  // Admin cameraman assignment: per-schedule selected employee ids
+  // Admin crew assignment: per-schedule selected employee ids, per role
   const [camSelections, setCamSelections] = useState<
+    Record<number, string[]>
+  >({})
+  const [dirSelections, setDirSelections] = useState<
     Record<number, string[]>
   >({})
   const [assigningId, setAssigningId] = useState<number | null>(null)
   const [dateFilter, setDateFilter] = useState<EcDate | null>(null)
   const [view, setView] = useState<'pending' | 'decided'>('pending')
-  const [assignErrors, setAssignErrors] = useState<Record<number, string>>(
+  const [assignErrors, setAssignErrors] = useState<Record<string, string>>(
     {},
   )
 
@@ -105,6 +108,16 @@ export default function ApprovalsPage() {
             s.id,
             s.personnel
               .filter((p) => p.role === PersonnelRole.Cameraman)
+              .map((p) => String(p.employeeId)),
+          ]),
+        ),
+      )
+      setDirSelections(
+        Object.fromEntries(
+          pend.map((s) => [
+            s.id,
+            s.personnel
+              .filter((p) => p.role === PersonnelRole.Director)
               .map((p) => String(p.employeeId)),
           ]),
         ),
@@ -179,26 +192,33 @@ export default function ApprovalsPage() {
     return groups
   })()
 
-  // Employees eligible to be assigned as cameramen
-  const eligibleCameramen = employees.filter(
-    (e) =>
-      e.isActive &&
-      roleAssignments.some(
-        (r) =>
-          r.employeeId === e.id &&
-          r.role === PersonnelRole.Cameraman &&
-          r.isActive,
-      ),
-  )
+  // Employees eligible to be assigned to each crew role
+  const eligibleForRole = (role: PersonnelRole) =>
+    employees.filter(
+      (e) =>
+        e.isActive &&
+        roleAssignments.some(
+          (r) =>
+            r.employeeId === e.id &&
+            r.role === role &&
+            r.isActive,
+        ),
+    )
+  const eligibleCameramen = eligibleForRole(PersonnelRole.Cameraman)
+  const eligibleDirectors = eligibleForRole(PersonnelRole.Director)
 
-  // Diff-sync the selected cameramen set against the schedule's personnel
-  const saveCameramen = async (s: DailyScheduleEntryDto, desired: string[]) => {
+  // Diff-sync the selected crew set for one role against the schedule's
+  // personnel rows
+  const saveCrew = async (
+    s: DailyScheduleEntryDto,
+    role: PersonnelRole,
+    desired: string[],
+  ) => {
+    const errKey = `${s.id}:${role}`
     setAssigningId(s.id)
-    setAssignErrors((prev) => ({ ...prev, [s.id]: '' }))
+    setAssignErrors((prev) => ({ ...prev, [errKey]: '' }))
     try {
-      const current = s.personnel.filter(
-        (p) => p.role === PersonnelRole.Cameraman,
-      )
+      const current = s.personnel.filter((p) => p.role === role)
       const desiredIds = new Set(desired.map(Number))
       const currentIds = new Set(current.map((p) => p.employeeId))
 
@@ -213,13 +233,16 @@ export default function ApprovalsPage() {
         const ra = roleAssignments.find(
           (r) =>
             r.employeeId === empId &&
-            r.role === PersonnelRole.Cameraman &&
+            r.role === role &&
             r.isActive,
         )
         if (!ra) {
           setAssignErrors((prev) => ({
             ...prev,
-            [s.id]: t('approvals.noActiveCameramanRole'),
+            [errKey]:
+              role === PersonnelRole.Director
+                ? t('approvals.noActiveDirectorRole')
+                : t('approvals.noActiveCameramanRole'),
           }))
           return
         }
@@ -232,32 +255,79 @@ export default function ApprovalsPage() {
     } catch (err) {
       setAssignErrors((prev) => ({
         ...prev,
-        [s.id]: err instanceof Error ? err.message : 'Assignment failed',
+        [errKey]: err instanceof Error ? err.message : 'Assignment failed',
       }))
     } finally {
       setAssigningId(null)
     }
   }
 
-  const renderCamAssignment = (s: DailyScheduleEntryDto, isPending: boolean) =>
-    isPending ? (
+  const roleConfig: Record<
+    PersonnelRole,
+    {
+      selections: Record<number, string[]>
+      setSelections: Dispatch<
+        SetStateAction<Record<number, string[]>>
+      >
+      eligible: Employee[]
+      placeholder: string
+      emptyText: string
+      label: string
+    }
+  > = {
+    [PersonnelRole.Cameraman]: {
+      selections: camSelections,
+      setSelections: setCamSelections,
+      eligible: eligibleCameramen,
+      placeholder:
+        eligibleCameramen.length === 0
+          ? t('approvals.noCameramenAvailable')
+          : t('approvals.selectCameraman'),
+      emptyText: t('approvals.noCameramenAvailable'),
+      label: t('approvals.assignCameramen'),
+    },
+    [PersonnelRole.Director]: {
+      selections: dirSelections,
+      setSelections: setDirSelections,
+      eligible: eligibleDirectors,
+      placeholder:
+        eligibleDirectors.length === 0
+          ? t('approvals.noDirectorsAvailable')
+          : t('approvals.selectDirector'),
+      emptyText: t('approvals.noDirectorsAvailable'),
+      label: t('approvals.assignDirectors'),
+    },
+    [PersonnelRole.Reporter]: {
+      selections: {},
+      setSelections: () => {},
+      eligible: [],
+      placeholder: '',
+      emptyText: '',
+      label: '',
+    },
+  }
+
+  const renderCrewAssignment = (
+    s: DailyScheduleEntryDto,
+    role: PersonnelRole,
+    isPending: boolean,
+  ) => {
+    const cfg = roleConfig[role]
+    const errKey = `${s.id}:${role}`
+    return isPending ? (
       <div className="min-w-[180px]">
         <MultiSelectDropdown
-          employees={eligibleCameramen}
-          selected={camSelections[s.id] ?? []}
+          employees={cfg.eligible}
+          selected={cfg.selections[s.id] ?? []}
           disabled={assigningId === s.id}
-          placeholder={
-            eligibleCameramen.length === 0
-              ? t('approvals.noCameramenAvailable')
-              : t('approvals.selectCameraman')
-          }
-          emptyText={t('approvals.noCameramenAvailable')}
+          placeholder={cfg.placeholder}
+          emptyText={cfg.emptyText}
           onChange={async (v) => {
-            setCamSelections({
-              ...camSelections,
+            cfg.setSelections({
+              ...cfg.selections,
               [s.id]: v,
             })
-            await saveCameramen(s, v)
+            await saveCrew(s, role, v)
           }}
         />
         {assigningId === s.id && (
@@ -265,15 +335,16 @@ export default function ApprovalsPage() {
             {t('common.saving')}
           </span>
         )}
-        {assignErrors[s.id] && (
+        {assignErrors[errKey] && (
           <span className="text-xs text-red-600">
-            {assignErrors[s.id]}
+            {assignErrors[errKey]}
           </span>
         )}
       </div>
     ) : (
       <span className="text-slate-300">—</span>
     )
+  }
 
   const renderDecisionControl = (
     s: DailyScheduleEntryDto,
@@ -419,6 +490,7 @@ export default function ApprovalsPage() {
                 {g.items.map((s) => {
                   const reporters = reporterNames(s)
                   const cameramen = cameramanNames(s)
+                  const directors = directorNames(s)
                   const d = decisions[s.id] ?? { decision: '', comments: '' }
                   const isPending = s.status === ScheduleStatus.Pending
                   return (
@@ -449,12 +521,22 @@ export default function ApprovalsPage() {
                           <dt>{t('schedules.cameraman')}</dt>
                           <dd>{cameramen || '—'}</dd>
                         </div>
+                        <div>
+                          <dt>{t('schedules.director')}</dt>
+                          <dd>{directors || '—'}</dd>
+                        </div>
                       </dl>
                       {isPending && (
-                        <div className="mobile-approval-section">
-                          <span className="mobile-approval-label">{t('approvals.assignCameramen')}</span>
-                          {renderCamAssignment(s, true)}
-                        </div>
+                        <>
+                          <div className="mobile-approval-section">
+                            <span className="mobile-approval-label">{t('approvals.assignCameramen')}</span>
+                            {renderCrewAssignment(s, PersonnelRole.Cameraman, true)}
+                          </div>
+                          <div className="mobile-approval-section">
+                            <span className="mobile-approval-label">{t('approvals.assignDirectors')}</span>
+                            {renderCrewAssignment(s, PersonnelRole.Director, true)}
+                          </div>
+                        </>
                       )}
                       <div className="mobile-approval-section">
                         <span className="mobile-approval-label">{t('approvals.decision')}</span>
@@ -480,7 +562,9 @@ export default function ApprovalsPage() {
               <th className="text-left px-3 py-2 font-medium text-slate-600">{t('schedules.time')}</th>
               <th className="text-left px-3 py-2 font-medium text-slate-600">{t('schedules.reporter')}</th>
               <th className="text-left px-3 py-2 font-medium text-slate-600">{t('schedules.cameraman')}</th>
+              <th className="text-left px-3 py-2 font-medium text-slate-600">{t('schedules.director')}</th>
               <th className="text-left px-3 py-2 font-medium text-slate-600">{t('approvals.assignCameramen')}</th>
+              <th className="text-left px-3 py-2 font-medium text-slate-600">{t('approvals.assignDirectors')}</th>
               <th className="text-left px-3 py-2 font-medium text-slate-600">{t('schedules.preparedBy')}</th>
               <th className="text-left px-3 py-2 font-medium text-slate-600">{t('approvals.decision')}</th>
             </tr>
@@ -488,13 +572,13 @@ export default function ApprovalsPage() {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={10} className="px-4 py-6 text-center text-slate-500">
+                <td colSpan={12} className="px-4 py-6 text-center text-slate-500">
                   {t('common.loading')}
                 </td>
               </tr>
             ) : visiblePending.length === 0 ? (
               <tr>
-                <td colSpan={10}>
+                <td colSpan={12}>
                   <div className="table-empty-state" role="status">
                     <span className="table-empty-mark" aria-hidden="true">MS</span>
                     <span>
@@ -510,7 +594,7 @@ export default function ApprovalsPage() {
                 <Fragment key={g.key}>
                   <tr className="bg-slate-100">
                     <td
-                      colSpan={10}
+                      colSpan={12}
                       className="px-3 py-1.5 text-xs font-semibold text-slate-600"
                     >
                       {weekdaysFull[ecWeekdayIndex(g.ec)]}, {ecLabel(g.ec, monthNames)}
@@ -522,6 +606,7 @@ export default function ApprovalsPage() {
                   {g.items.map((s, idx) => {
                 const reporters = reporterNames(s)
                 const cameramen = cameramanNames(s)
+                const directors = directorNames(s)
                 const d = decisions[s.id] ?? { decision: '', comments: '' }
                 const isPending = s.status === ScheduleStatus.Pending
                 return (
@@ -556,8 +641,14 @@ export default function ApprovalsPage() {
                     <td className="px-3 py-2 text-slate-800">
                       {cameramen || '—'}
                     </td>
+                    <td className="px-3 py-2 text-slate-800">
+                      {directors || '—'}
+                    </td>
                     <td className="px-3 py-2">
-                      {renderCamAssignment(s, isPending)}
+                      {renderCrewAssignment(s, PersonnelRole.Cameraman, isPending)}
+                    </td>
+                    <td className="px-3 py-2">
+                      {renderCrewAssignment(s, PersonnelRole.Director, isPending)}
                     </td>
                     <td className="px-3 py-2 text-slate-800">
                       {s.preparedBy ?? '—'}

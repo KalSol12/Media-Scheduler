@@ -39,6 +39,7 @@ interface ScheduleFormState {
   preparedBy: string
   reporters: string[]
   cameramen: string[]
+  directors: string[]
 }
 
 const formFromSchedule = (s: DailyScheduleEntryDto): ScheduleFormState => {
@@ -59,6 +60,9 @@ const formFromSchedule = (s: DailyScheduleEntryDto): ScheduleFormState => {
     cameramen: s.personnel
       .filter((p) => p.role === PersonnelRole.Cameraman)
       .map((p) => String(p.employeeId)),
+    directors: s.personnel
+      .filter((p) => p.role === PersonnelRole.Director)
+      .map((p) => String(p.employeeId)),
   }
 }
 
@@ -73,6 +77,7 @@ const emptyForm = (ecDate?: EcDate): ScheduleFormState => ({
   preparedBy: '',
   reporters: [],
   cameramen: [],
+  directors: [],
 })
 
 export default function ScheduleForm({
@@ -132,6 +137,7 @@ export default function ScheduleForm({
     )
   const reporters = eligibleFor(PersonnelRole.Reporter)
   const cameramen = eligibleFor(PersonnelRole.Cameraman)
+  const directors = eligibleFor(PersonnelRole.Director)
 
   const multiSelectValue = (selected: string[]) =>
     selected.length
@@ -166,6 +172,12 @@ export default function ScheduleForm({
               role: PersonnelRole.Cameraman,
             }))
           : []),
+        ...(showCameramen
+          ? form.directors.map((employeeId) => ({
+              employeeId,
+              role: PersonnelRole.Director,
+            }))
+          : []),
       ]
       const personnelRoleAssignmentIds: number[] = []
       const missingPersonnel: string[] = []
@@ -180,7 +192,13 @@ export default function ScheduleForm({
         if (!ra) {
           const emp = employees.find((e) => e.id === employeeId)
           missingPersonnel.push(
-            `${emp?.fullName ?? `Employee #${employeeId}`} (${p.role === PersonnelRole.Reporter ? 'Reporter' : 'Cameraman'})`,
+            `${emp?.fullName ?? `Employee #${employeeId}`} (${
+              p.role === PersonnelRole.Reporter
+                ? t('roles.reporter')
+                : p.role === PersonnelRole.Director
+                  ? t('roles.director')
+                  : t('roles.cameraman')
+            })`,
           )
           continue
         }
@@ -337,7 +355,7 @@ export default function ScheduleForm({
       </label>
 
       <div
-        className={`grid grid-cols-1 gap-4 ${showCameramen ? 'sm:grid-cols-2' : ''} sm:col-span-2 lg:col-span-3`}
+        className={`grid grid-cols-1 gap-4 ${showCameramen ? 'sm:grid-cols-2 lg:grid-cols-3' : ''} sm:col-span-2 lg:col-span-3`}
       >
         <div className="block text-sm">
           <span className="block text-slate-600 mb-1">
@@ -354,20 +372,36 @@ export default function ScheduleForm({
           </span>
         </div>
         {showCameramen && (
-          <div className="block text-sm">
-            <span className="block text-slate-600 mb-1">
-              {t('schedules.selectCameramen')}
-            </span>
-            <PersonnelPicker
-              employees={cameramen}
-              selected={form.cameramen}
-              onChange={(v) => setForm({ ...form, cameramen: v })}
-              emptyText={t('schedules.noCameramenAvailable')}
-            />
-            <span className="block text-xs text-gray-400 mt-1">
-              {multiSelectValue(form.cameramen)}
-            </span>
-          </div>
+          <>
+            <div className="block text-sm">
+              <span className="block text-slate-600 mb-1">
+                {t('schedules.selectCameramen')}
+              </span>
+              <PersonnelPicker
+                employees={cameramen}
+                selected={form.cameramen}
+                onChange={(v) => setForm({ ...form, cameramen: v })}
+                emptyText={t('schedules.noCameramenAvailable')}
+              />
+              <span className="block text-xs text-gray-400 mt-1">
+                {multiSelectValue(form.cameramen)}
+              </span>
+            </div>
+            <div className="block text-sm">
+              <span className="block text-slate-600 mb-1">
+                {t('schedules.selectDirectors')}
+              </span>
+              <PersonnelPicker
+                employees={directors}
+                selected={form.directors}
+                onChange={(v) => setForm({ ...form, directors: v })}
+                emptyText={t('schedules.noDirectorsAvailable')}
+              />
+              <span className="block text-xs text-gray-400 mt-1">
+                {multiSelectValue(form.directors)}
+              </span>
+            </div>
+          </>
         )}
       </div>
 

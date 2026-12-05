@@ -8,6 +8,7 @@
     "programs": "Programs",
     "locations": "Locations",
     "employees": "Employees",
+    "users": "Users",
     "roleAssignments": "Role Assignments",
     "audit": "Audit"
   },
@@ -62,7 +63,10 @@
   },
   "roles": {
     "reporter": "Reporter",
-    "cameraman": "Cameraman"
+    "cameraman": "Cameraman",
+    "director": "Director",
+    "manager": "Manager",
+    "assistantManager": "Assistant Manager"
   },
   "pages": {
     "schedules": "Schedules",
@@ -90,6 +94,7 @@
     "section": "Section",
     "reporter": "Reporter",
     "cameraman": "Cameraman",
+    "director": "Director",
     "status": "Status",
     "preparedBy": "Prepared By",
     "ethiopianDate": "Ethiopian Date",
@@ -120,8 +125,10 @@
     "noPersonnel": "No personnel assigned.",
     "selectReporters": "Reporters",
     "selectCameramen": "Cameramen",
+    "selectDirectors": "Directors",
     "noReportersAvailable": "No active reporters available",
     "noCameramenAvailable": "No active cameramen available",
+    "noDirectorsAvailable": "No active directors available",
     "selectedCount": "{{count}} selected",
     "selectPlaceholder": "Select…",
     "confirmDelete": "Delete this schedule?",
@@ -140,12 +147,14 @@
     "filterLocation": "Location",
     "filterReporter": "Reporter",
     "filterCameraman": "Cameraman",
+    "filterDirector": "Director",
     "filterStatus": "Status",
     "allStatuses": "All statuses",
     "allPrograms": "All programs",
     "allLocations": "All locations",
     "allReporters": "All reporters",
     "allCameramen": "All cameramen",
+    "allDirectors": "All directors",
     "more": "more",
     "noSchedulesDay": "No schedules for this day.",
     "weekdaysShort": [
@@ -228,7 +237,25 @@
     "selectedCount": "{{count}} selected",
     "saveCameramen": "Save",
     "noCameramenAvailable": "No cameramen available",
-    "noActiveCameramanRole": "Employee has no active Cameraman role"
+    "noActiveCameramanRole": "Employee has no active Cameraman role",
+    "assignDirectors": "Assign Directors",
+    "selectDirector": "Select director…",
+    "noDirectorsAvailable": "No directors available",
+    "noActiveDirectorRole": "Employee has no active Director role"
+  },
+  "users": {
+    "phoneNumber": "Phone Number",
+    "employeeCode": "Employee Code",
+    "password": "Password",
+    "passwordAuto": "Leave empty to auto-generate",
+    "passwordHint": "Shown once after creation — share it with the user manually.",
+    "loginRole": "Login Role",
+    "workRoles": "Work Roles",
+    "workRolesHint": "Schedule crew roles (Reporter / Cameraman / Director). Requires an employee code.",
+    "generatedPasswordTitle": "Account created — share this password",
+    "generatedPasswordHint": "Give this password to {{email}}. It is only shown once.",
+    "copyPassword": "Copy",
+    "copied": "Copied!"
   },
   "daySchedule": {
     "closedBadge": "Closed",

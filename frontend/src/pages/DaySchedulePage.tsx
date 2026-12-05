@@ -8,7 +8,7 @@ import {
   withdrawSchedule,
 } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
-import { cameramanNames, reporterNames } from '../utils/personnel'
+import { cameramanNames, directorNames, reporterNames } from '../utils/personnel'
 import {
   ecLabel,
   ecWeekdayIndex,
@@ -45,7 +45,7 @@ export default function DaySchedulePage() {
   const { ymd } = useParams<{ ymd: string }>()
   const navigate = useNavigate()
   const day = ymd ? parseEcPathParam(ymd) : null
-  const { user, isAdmin } = useAuth()
+  const { user, isAdmin, isViewOnly } = useAuth()
   const { t } = useTranslation()
 
   const [dayEntries, setDayEntries] = useState<DailyScheduleEntryDto[]>([])
@@ -123,7 +123,7 @@ export default function DaySchedulePage() {
   }
 
   const isOwnerOrAdmin = (s: DailyScheduleEntryDto) =>
-    s.ownerUserId === user?.id || isAdmin
+    !isViewOnly && (s.ownerUserId === user?.id || isAdmin)
   const canModify = (s: DailyScheduleEntryDto) =>
     (s.status === ScheduleStatus.Draft ||
       s.status === ScheduleStatus.ChangesRequested) &&
@@ -231,7 +231,7 @@ export default function DaySchedulePage() {
           )}
         </div>
         <div className="page-heading-actions">
-          {!isClosed && (
+          {!isClosed && !isViewOnly && (
             <button
               onClick={() => {
                 setEditing(null)
@@ -352,6 +352,10 @@ export default function DaySchedulePage() {
                   <dd>{cameramanNames(s) || '—'}</dd>
                 </div>
                 <div>
+                  <dt>{t('schedules.director')}</dt>
+                  <dd>{directorNames(s) || '—'}</dd>
+                </div>
+                <div>
                   <dt>{t('schedules.preparedBy')}</dt>
                   <dd>{s.preparedBy ?? '—'}</dd>
                 </div>
@@ -391,6 +395,9 @@ export default function DaySchedulePage() {
                 {t('schedules.cameraman')}
               </th>
               <th className="text-left px-3 py-2 font-medium text-slate-600">
+                {t('schedules.director')}
+              </th>
+              <th className="text-left px-3 py-2 font-medium text-slate-600">
                 {t('schedules.preparedBy')}
               </th>
               <th className="text-left px-3 py-2 font-medium text-slate-600">
@@ -404,13 +411,13 @@ export default function DaySchedulePage() {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={9} className="px-4 py-6 text-center text-slate-500">
+                <td colSpan={10} className="px-4 py-6 text-center text-slate-500">
                   {t('common.loading')}
                 </td>
               </tr>
             ) : daySchedules.length === 0 ? (
               <tr>
-                <td colSpan={9}>
+                <td colSpan={10}>
                   <div className="table-empty-state" role="status">
                     <span className="table-empty-mark" aria-hidden="true">MS</span>
                     <span>{t('schedules.noSchedules')}</span>
@@ -440,6 +447,9 @@ export default function DaySchedulePage() {
                   </td>
                   <td className="px-3 py-2 text-slate-800">
                     {cameramanNames(s) || '—'}
+                  </td>
+                  <td className="px-3 py-2 text-slate-800">
+                    {directorNames(s) || '—'}
                   </td>
                   <td className="px-3 py-2 text-slate-800">
                     {s.preparedBy ?? '—'}
