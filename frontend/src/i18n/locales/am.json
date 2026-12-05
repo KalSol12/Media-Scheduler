@@ -206,6 +206,8 @@
     "register": "ይመዝገቡ",
     "email": "ኢሜይል",
     "password": "የይለፍ ቃል",
+    "showPassword": "የይለፍ ቃል አሳይ",
+    "hidePassword": "የይለፍ ቃል ደብቅ",
     "fullName": "ሙሉ ስም",
     "employeeCode": "የሰራተኛ ኮድ",
     "loginTitle": "ወደ መለያዎ ይግቡ",
