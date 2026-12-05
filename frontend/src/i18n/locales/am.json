@@ -62,7 +62,8 @@
   },
   "roles": {
     "reporter": "ጋዜጠኛ",
-    "cameraman": "ካሜራማን"
+    "cameraman": "ካሜራማን",
+    "noneAvailable": "ምንም ሚናዎች አልተገኙም"
   },
   "pages": {
     "schedules": "መርሐግብሮች",
@@ -147,6 +148,8 @@
     "allLocations": "ሁሉም ቦታዎች",
     "allReporters": "ሁሉም ጋዜጠኞች",
     "allCameramen": "ሁሉም ካሜራማኖች",
+    "clearFilters": "ሁሉንም አጽዳ",
+    "noMatches": "ምንም አልተገኘም",
     "more": "ተጨማሪ",
     "noSchedulesDay": "በዚህ ቀን ምንም መርሐግብሮች የሉም።",
     "weekdays": [
@@ -208,6 +211,8 @@
     "performedBy": "የሰራው",
     "details": "ዝርዝሮች",
     "allEntities": "ሁሉም ንጥረ ነገሮች",
+    "schedule": "መርሐግብር",
+    "employee": "ሰራተኛ",
     "noEntries": "ምንም የኦዲት መዝገቦች የሉም።"
   },
   "approvals": {
