@@ -79,6 +79,12 @@
     "login": "የሚዲያ መርሐግብር",
     "printSchedule": "የዕለት ፕሮግራም መርሐግብር"
   },
+  "timePeriods": {
+    "morning": "ጠዋት",
+    "afternoon": "ከሰዓት",
+    "evening": "ምሽት",
+    "night": "ሌሊት"
+  },
   "schedules": {
     "newSchedule": "አዲስ መርሐግብር",
     "addMySchedule": "የእኔን መርሐግብር ጨምር",
@@ -108,7 +114,7 @@
     "ecDay": "የኢትዮጵያ ቀን",
     "hour": "ሰዓት",
     "minute": "ደቂቃ",
-    "period": "ጠዋት/ከሰዓት",
+    "period": "የቀን ክፍል",
     "invalidTimeRange": "የማብቂያ ሰዓት ከመጀመሪያ ሰዓት በኋላ መሆን አለበት።",
     "submit": "አስገባ",
     "withdraw": "መልስ",

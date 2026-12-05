@@ -7,7 +7,11 @@ import {
   type DailyScheduleEntryDto,
 } from '../api/types'
 import { cameramanNames, reporterNames } from '../utils/personnel'
-import { ethiopianDateLong, ethiopianRange } from '../utils/ethiopian'
+import {
+  ethiopianDateLong,
+  ethiopianRange,
+  type EcTimePeriodLabels,
+} from '../utils/ethiopian'
 
 const statusKey: Record<number, string> = {
   [ScheduleStatus.Draft]: 'status.draft',
@@ -20,6 +24,12 @@ const statusKey: Record<number, string> = {
 
 export default function PrintSchedulePage() {
   const { t } = useTranslation()
+  const timePeriodLabels: EcTimePeriodLabels = {
+    morning: t('timePeriods.morning'),
+    afternoon: t('timePeriods.afternoon'),
+    evening: t('timePeriods.evening'),
+    night: t('timePeriods.night'),
+  }
   const monthNames = t('calendar.months', {
     returnObjects: true,
   }) as string[]
@@ -139,7 +149,11 @@ export default function PrintSchedulePage() {
                   {s.workContent ?? '—'}
                 </td>
                 <td className="border border-gray-400 px-2 py-1.5 whitespace-nowrap">
-                  {ethiopianRange(s.startTime, s.endTime)}
+                  {ethiopianRange(
+                    s.startTime,
+                    s.endTime,
+                    timePeriodLabels,
+                  )}
                 </td>
                 <td className="border border-gray-400 px-2 py-1.5">
                   {s.locationName ?? `#${s.locationId}`}

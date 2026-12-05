@@ -48,6 +48,17 @@ export interface EcTime {
   period: 'AM' | 'PM'
 }
 
+export type EcTimePeriod = 'morning' | 'afternoon' | 'evening' | 'night'
+
+export type EcTimePeriodLabels = Record<EcTimePeriod, string>
+
+const defaultEcTimePeriodLabels: EcTimePeriodLabels = {
+  morning: 'Morning',
+  afternoon: 'Afternoon',
+  evening: 'Evening',
+  night: 'Night',
+}
+
 export const isEcLeapYear = (ecYear: number) => ecYear % 4 === 3
 
 export function ecDaysInMonth(ecYear: number, ecMonth: number): number {
@@ -132,18 +143,29 @@ export function ethiopianDateLong(
 
 /**
  * Ethiopian clock from a local Date: the day starts at 06:00 local
- * (= 12:00 ethio). Returns "h:mm tt".
+ * (= 12:00 ethio). Returns "h:mm <time-of-day>".
  */
-export function ethiopianClock(date: Date): string {
+function ecTimePeriod(date: Date): EcTimePeriod {
+  const hour = date.getHours()
+  if (hour < 6) return 'night'
+  if (hour < 12) return 'morning'
+  if (hour < 18) return 'afternoon'
+  return 'evening'
+}
+
+export function ethiopianClock(
+  date: Date,
+  periodLabels: EcTimePeriodLabels = defaultEcTimePeriodLabels,
+): string {
   const hour = date.getHours()
   let ethioHour = (hour + 6) % 12
   if (ethioHour === 0) ethioHour = 12
-  const hoursSinceEthioMidnight = (hour - 6 + 24) % 24
-  const period = hoursSinceEthioMidnight < 12 ? 'AM' : 'PM'
-  return `${ethioHour}:${pad(date.getMinutes())} ${period}`
+  return `${ethioHour}:${pad(date.getMinutes())} ${
+    periodLabels[ecTimePeriod(date)]
+  }`
 }
 
-/** Parse "h:mm tt" produced by ethiopianClock (or backend ethiopianTime). */
+/** Parse a legacy Ethiopian clock input in "h:mm AM/PM" format. */
 export function parseEcClock(text: string): EcTime | null {
   const m = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(text.trim())
   if (!m) return null
@@ -247,8 +269,15 @@ export const parseEcPathParam = (param: string): EcDate | null => {
 }
 
 /** Convenience: Ethiopian date + clock range for an ISO start/end pair. */
-export function ethiopianRange(startIso: string, endIso: string): string {
+export function ethiopianRange(
+  startIso: string,
+  endIso: string,
+  periodLabels: EcTimePeriodLabels = defaultEcTimePeriodLabels,
+): string {
   const s = new Date(startIso)
   const e = new Date(endIso)
-  return `${ethiopianClock(s)} – ${ethiopianClock(e)}`
+  return `${ethiopianClock(s, periodLabels)} – ${ethiopianClock(
+    e,
+    periodLabels,
+  )}`
 }

@@ -29,6 +29,7 @@ import {
   sameEcDay,
   toEthiopic,
   type EcDate,
+  type EcTimePeriodLabels,
 } from '../utils/ethiopian'
 import ScheduleDetailsModal from './ScheduleDetailsModal'
 import { FilterDropdown, type FilterOption } from './schedulePickers'
@@ -63,10 +64,22 @@ function Chip({
   onClick?: () => void
 }) {
   const { t } = useTranslation()
+  const timePeriodLabels: EcTimePeriodLabels = {
+    morning: t('timePeriods.morning'),
+    afternoon: t('timePeriods.afternoon'),
+    evening: t('timePeriods.evening'),
+    night: t('timePeriods.night'),
+  }
   const reporters = reporterNames(s)
   const cameramen = cameramanNames(s)
-  const clock = ethiopianClock(new Date(s.startTime))
-  const label = `${s.programTitle ?? ''} ${ethiopianRange(s.startTime, s.endTime)} | ${statusKey[s.status] ? t(statusKey[s.status]) : s.status} | R: ${reporters || '—'} C: ${cameramen || '—'}`
+  const clock = ethiopianClock(new Date(s.startTime), timePeriodLabels)
+  const label = `${s.programTitle ?? ''} ${ethiopianRange(
+    s.startTime,
+    s.endTime,
+    timePeriodLabels,
+  )} | ${statusKey[s.status] ? t(statusKey[s.status]) : s.status} | R: ${
+    reporters || '—'
+  } C: ${cameramen || '—'}`
 
   if (onClick) {
     return (
@@ -174,6 +187,12 @@ export default function ScheduleCalendar({
   readOnly?: boolean
 }) {
   const { t } = useTranslation()
+  const timePeriodLabels: EcTimePeriodLabels = {
+    morning: t('timePeriods.morning'),
+    afternoon: t('timePeriods.afternoon'),
+    evening: t('timePeriods.evening'),
+    night: t('timePeriods.night'),
+  }
   const [view, setView] = useState<View>('week')
   const [todayEc] = useState<EcDate>(() => toEthiopic(new Date()))
   const [cursor, setCursor] = useState<EcDate>(() => todayEc)
@@ -1088,8 +1107,18 @@ export default function ScheduleCalendar({
                         const itemBody = (
                           <>
                             <div className="calendar-mobile-agenda-time">
-                              <span>{ethiopianClock(new Date(s.startTime))}</span>
-                              <span>{ethiopianClock(new Date(s.endTime))}</span>
+                              <span>
+                                {ethiopianClock(
+                                  new Date(s.startTime),
+                                  timePeriodLabels,
+                                )}
+                              </span>
+                              <span>
+                                {ethiopianClock(
+                                  new Date(s.endTime),
+                                  timePeriodLabels,
+                                )}
+                              </span>
                             </div>
                             <span
                               className={`calendar-mobile-agenda-bar ${statusTone[s.status] ?? 'status-draft'}`}

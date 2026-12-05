@@ -23,6 +23,7 @@ import {
   sameEcDay,
   toEthiopic,
   type EcDate,
+  type EcTimePeriodLabels,
 } from '../utils/ethiopian'
 import EcDateFilter from '../components/EcDateFilter'
 import {
@@ -60,6 +61,12 @@ const decisionKey: Record<number, string> = {
 
 export default function ApprovalsPage() {
   const { t } = useTranslation()
+  const timePeriodLabels: EcTimePeriodLabels = {
+    morning: t('timePeriods.morning'),
+    afternoon: t('timePeriods.afternoon'),
+    evening: t('timePeriods.evening'),
+    night: t('timePeriods.night'),
+  }
   const weekdaysFull = t('calendar.weekdays', {
     returnObjects: true,
   }) as string[]
@@ -505,7 +512,11 @@ export default function ApprovalsPage() {
                           {s.workContent && <p>{s.workContent}</p>}
                         </div>
                         <span className="mobile-data-card-time">
-                          {ethiopianRange(s.startTime, s.endTime)}
+                          {ethiopianRange(
+                            s.startTime,
+                            s.endTime,
+                            timePeriodLabels,
+                          )}
                         </span>
                       </div>
                       <dl className="mobile-data-card-grid">
@@ -634,7 +645,11 @@ export default function ApprovalsPage() {
                               {weekdaysFull[localWeekdayIndex(d)]},{' '}
                               {ethiopianDateLong(d, monthNames)}
                             </div>
-                            {ethiopianRange(s.startTime, s.endTime)}
+                            {ethiopianRange(
+                              s.startTime,
+                              s.endTime,
+                              timePeriodLabels,
+                            )}
                           </>
                         )
                       })()}

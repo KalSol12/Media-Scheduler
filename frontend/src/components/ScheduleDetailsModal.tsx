@@ -5,6 +5,7 @@ import {
   ethiopianDateLong,
   ethiopianRange,
   localWeekdayIndex,
+  type EcTimePeriodLabels,
 } from '../utils/ethiopian'
 
 export default function ScheduleDetailsModal({
@@ -15,6 +16,12 @@ export default function ScheduleDetailsModal({
   onClose: () => void
 }) {
   const { t } = useTranslation()
+  const timePeriodLabels: EcTimePeriodLabels = {
+    morning: t('timePeriods.morning'),
+    afternoon: t('timePeriods.afternoon'),
+    evening: t('timePeriods.evening'),
+    night: t('timePeriods.night'),
+  }
   const s = schedule
   const weekdaysFull = t('calendar.weekdays', {
     returnObjects: true,
@@ -75,7 +82,7 @@ export default function ScheduleDetailsModal({
 
           <dt className="text-slate-500">{t('schedules.time')}</dt>
           <dd className="text-slate-900">
-            {ethiopianRange(s.startTime, s.endTime)}
+            {ethiopianRange(s.startTime, s.endTime, timePeriodLabels)}
           </dd>
 
           <dt className="text-slate-500">{t('schedules.location')}</dt>

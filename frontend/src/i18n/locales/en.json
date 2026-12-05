@@ -79,6 +79,12 @@
     "login": "Media Scheduler",
     "printSchedule": "Daily Program Schedule"
   },
+  "timePeriods": {
+    "morning": "Morning",
+    "afternoon": "Afternoon",
+    "evening": "Evening",
+    "night": "Night"
+  },
   "schedules": {
     "newSchedule": "New Schedule",
     "addMySchedule": "Add My Schedule",
@@ -108,7 +114,7 @@
     "ecDay": "Ethiopian day",
     "hour": "Hour",
     "minute": "Minute",
-    "period": "AM/PM",
+    "period": "Time of day",
     "invalidTimeRange": "End time must be after start time.",
     "submit": "Submit",
     "withdraw": "Withdraw",

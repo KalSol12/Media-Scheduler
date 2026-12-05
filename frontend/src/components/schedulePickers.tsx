@@ -607,6 +607,16 @@ export function EcTimePicker({
   onChange: (t: EcTime) => void
 }) {
   const { t } = useTranslation()
+  const periodOptions =
+    value.hour <= 5 || value.hour === 12
+      ? [
+          { value: 'AM' as const, label: t('timePeriods.morning') },
+          { value: 'PM' as const, label: t('timePeriods.evening') },
+        ]
+      : [
+          { value: 'AM' as const, label: t('timePeriods.afternoon') },
+          { value: 'PM' as const, label: t('timePeriods.night') },
+        ]
   return (
     <div className="grid grid-cols-3 gap-2">
       <select
@@ -646,8 +656,11 @@ export function EcTimePicker({
         className={selectCls}
         aria-label={t('schedules.period')}
       >
-        <option value="AM">AM</option>
-        <option value="PM">PM</option>
+        {periodOptions.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
       </select>
     </div>
   )

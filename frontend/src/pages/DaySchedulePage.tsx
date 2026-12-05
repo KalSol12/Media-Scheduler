@@ -14,6 +14,7 @@ import {
   ecWeekdayIndex,
   ethiopianRange,
   parseEcPathParam,
+  type EcTimePeriodLabels,
 } from '../utils/ethiopian'
 import ScheduleActionsSelect from '../components/ScheduleActionsSelect'
 import ScheduleDetailsModal from '../components/ScheduleDetailsModal'
@@ -51,6 +52,12 @@ export default function DaySchedulePage() {
   const day = ymd ? parseEcPathParam(ymd) : null
   const { user, isAdmin, isViewOnly } = useAuth()
   const { t } = useTranslation()
+  const timePeriodLabels: EcTimePeriodLabels = {
+    morning: t('timePeriods.morning'),
+    afternoon: t('timePeriods.afternoon'),
+    evening: t('timePeriods.evening'),
+    night: t('timePeriods.night'),
+  }
 
   const [dayEntries, setDayEntries] = useState<DailyScheduleEntryDto[]>([])
   const [container, setContainer] = useState<{
@@ -334,7 +341,13 @@ export default function DaySchedulePage() {
               <dl className="mobile-data-card-grid">
                 <div>
                   <dt>{t('schedules.time')}</dt>
-                  <dd>{ethiopianRange(s.startTime, s.endTime)}</dd>
+                  <dd>
+                    {ethiopianRange(
+                      s.startTime,
+                      s.endTime,
+                      timePeriodLabels,
+                    )}
+                  </dd>
                 </div>
                 <div>
                   <dt>{t('schedules.location')}</dt>
@@ -437,7 +450,11 @@ export default function DaySchedulePage() {
                     {s.locationName ?? `#${s.locationId}`}
                   </td>
                   <td className="px-3 py-2 text-slate-800 whitespace-nowrap">
-                    {ethiopianRange(s.startTime, s.endTime)}
+                    {ethiopianRange(
+                      s.startTime,
+                      s.endTime,
+                      timePeriodLabels,
+                    )}
                   </td>
                   <td className="px-3 py-2 text-slate-800">
                     {reporterNames(s) || '—'}
