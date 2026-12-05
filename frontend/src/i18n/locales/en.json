@@ -144,6 +144,7 @@
     "withdrawCommentPrompt": "Optional reason for withdrawal (leave empty for none):"
   },
   "calendar": {
+    "era": "EC",
     "day": "Day",
     "week": "Week",
     "month": "Month",
