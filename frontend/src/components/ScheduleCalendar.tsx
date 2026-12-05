@@ -507,7 +507,7 @@ export default function ScheduleCalendar({
             >
               <span className="calendar-period-month">{periodPrimary}</span>
               {periodYear !== '' && <span className="calendar-period-year">{periodYear}</span>}
-              <span className="calendar-ec-badge">EC</span>
+              <span className="calendar-ec-badge">{t('calendar.era')}</span>
               <svg
                 className={`calendar-period-chevron ${pickerOpen ? 'is-open' : ''}`}
                 width="16"
@@ -751,13 +751,6 @@ export default function ScheduleCalendar({
               </button>
             ))}
           </div>
-          <button
-            type="button"
-            className="calendar-today-btn"
-            onClick={() => setCursor(todayEc)}
-          >
-            {t('common.today')}
-          </button>
           <button
             type="button"
             className="calendar-icon-btn"
