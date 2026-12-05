@@ -17,15 +17,6 @@ interface EmployeeRow extends Employee {
   role: PersonnelRole | null
 }
 
-<<<<<<< HEAD
-const ALL_ROLES: PersonnelRole[] = [
-  PersonnelRole.Reporter,
-  PersonnelRole.Cameraman,
-  PersonnelRole.Director,
-]
-
-=======
->>>>>>> 0a0a0c12b154b064423d5994226669e8b407b18e
 export default function EmployeesPage() {
   const { t } = useTranslation()
   const [roleCatalog, setRoleCatalog] = useState<PersonnelRole[]>([])

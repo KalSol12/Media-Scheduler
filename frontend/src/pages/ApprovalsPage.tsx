@@ -8,17 +8,12 @@ import {
   getRoleAssignments,
   getSchedules,
 } from '../api/client'
-<<<<<<< HEAD
-import { MultiSelectDropdown } from '../components/schedulePickers'
-import { directorNames, cameramanNames, reporterNames } from '../utils/personnel'
-=======
 import {
   ApprovalsFilterIcon,
   FilterDropdown,
   MultiSelectDropdown,
 } from '../components/schedulePickers'
-import { cameramanNames, reporterNames } from '../utils/personnel'
->>>>>>> 0a0a0c12b154b064423d5994226669e8b407b18e
+import { directorNames, cameramanNames, reporterNames } from '../utils/personnel'
 import {
   ecLabel,
   ecWeekdayIndex,

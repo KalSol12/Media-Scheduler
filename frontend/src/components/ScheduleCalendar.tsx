@@ -107,7 +107,7 @@ function Chip({
 function FilterIcon({
   name,
 }: {
-  name: 'filter' | 'program' | 'location' | 'reporter' | 'cameraman' | 'status'
+  name: 'filter' | 'program' | 'location' | 'reporter' | 'cameraman' | 'director' | 'status'
 }) {
   const strokeProps = {
     fill: 'none',
@@ -146,6 +146,11 @@ function FilterIcon({
         <>
           <rect x="3" y="6.6" width="10.4" height="8.4" rx="2.2" />
           <path d="m13.4 9.4 3.6-1.8v6.4l-3.6-1.8" />
+        </>
+      )}
+      {name === 'director' && (
+        <>
+          <path d="m10 3.4 1.9 4.4 4.7.5-3.5 3.2.9 4.7L10 13.9l-4 2.3.9-4.7-3.5-3.2 4.7-.5L10 3.4Z" />
         </>
       )}
       {name === 'status' && (
@@ -299,6 +304,7 @@ export default function ScheduleCalendar({
     fLocation,
     fReporter,
     fCameraman,
+    fDirector,
     fStatus,
   ].filter(Boolean).length
 
@@ -307,6 +313,7 @@ export default function ScheduleCalendar({
     setFLocation('')
     setFReporter('')
     setFCameraman('')
+    setFDirector('')
     setFStatus('')
   }
 
@@ -712,22 +719,9 @@ export default function ScheduleCalendar({
 
           <button
             type="button"
-<<<<<<< HEAD
-            className="calendar-today-btn"
-            onClick={() => setCursor(todayEc)}
-          >
-            {t('common.today')}
-          </button>
-          <button
-            type="button"
-            className="calendar-icon-btn calendar-nav-prev"
-            onClick={() => navigate(-1)}
-            aria-label={t('common.previous')}
-=======
             className="calendar-icon-btn"
             onClick={() => navigate(1)}
             aria-label={t('common.next')}
->>>>>>> 0a0a0c12b154b064423d5994226669e8b407b18e
           >
             <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
               <path d="M7.5 5l5 5-5 5" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
@@ -749,18 +743,13 @@ export default function ScheduleCalendar({
               </button>
             ))}
           </div>
-<<<<<<< HEAD
           <button
             type="button"
-            className="calendar-icon-btn calendar-nav-next"
-            onClick={() => navigate(1)}
-            aria-label={t('common.next')}
+            className="calendar-today-btn"
+            onClick={() => setCursor(todayEc)}
           >
-            <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <path d="M7.5 5l5 5-5 5" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+            {t('common.today')}
           </button>
-=======
           {showContentFilters && (
             <button
               type="button"
@@ -778,7 +767,6 @@ export default function ScheduleCalendar({
               )}
             </button>
           )}
->>>>>>> 0a0a0c12b154b064423d5994226669e8b407b18e
         </div>
       </header>
 
@@ -787,81 +775,6 @@ export default function ScheduleCalendar({
           id="calendar-filters"
           className={`calendar-filters surface-card ${mobileFiltersOpen ? 'is-mobile-open' : ''}`}
         >
-<<<<<<< HEAD
-          <option value="">{t('calendar.allPrograms')}</option>
-          {programs.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.title}
-            </option>
-          ))}
-        </select>
-        <select
-          value={fLocation}
-          aria-label={t('calendar.filterLocation')}
-          onChange={(e) => setFLocation(e.target.value)}
-          className={selectCls}
-        >
-          <option value="">{t('calendar.allLocations')}</option>
-          {locations.map((l) => (
-            <option key={l.id} value={l.id}>
-              {l.locationName}
-            </option>
-          ))}
-        </select>
-        <select
-          value={fReporter}
-          aria-label={t('calendar.filterReporter')}
-          onChange={(e) => setFReporter(e.target.value)}
-          className={selectCls}
-        >
-          <option value="">{t('calendar.allReporters')}</option>
-          {employees.map((e) => (
-            <option key={e.id} value={e.id}>
-              {e.fullName}
-            </option>
-          ))}
-        </select>
-        <select
-          value={fCameraman}
-          aria-label={t('calendar.filterCameraman')}
-          onChange={(e) => setFCameraman(e.target.value)}
-          className={selectCls}
-        >
-          <option value="">{t('calendar.allCameramen')}</option>
-          {employees.map((e) => (
-            <option key={e.id} value={e.id}>
-              {e.fullName}
-            </option>
-          ))}
-        </select>
-        <select
-          value={fDirector}
-          aria-label={t('calendar.filterDirector')}
-          onChange={(e) => setFDirector(e.target.value)}
-          className={selectCls}
-        >
-          <option value="">{t('calendar.allDirectors')}</option>
-          {employees.map((e) => (
-            <option key={e.id} value={e.id}>
-              {e.fullName}
-            </option>
-          ))}
-        </select>
-        <select
-          value={fStatus}
-          aria-label={t('calendar.filterStatus')}
-          onChange={(e) => setFStatus(e.target.value)}
-          className={selectCls}
-        >
-          <option value="">{t('calendar.allStatuses')}</option>
-          {Object.keys(statusKey).map((v) => (
-            <option key={v} value={v}>
-              {t(statusKey[Number(v)])}
-            </option>
-          ))}
-        </select>
-      </div>
-=======
           <div className="calendar-filters-heading">
             <span className="calendar-filters-title">{t('calendar.filters')}</span>
             {activeFilterCount > 0 && (
@@ -909,6 +822,14 @@ export default function ScheduleCalendar({
               onChange={setFCameraman}
             />
             <FilterDropdown
+              label={t('calendar.filterDirector')}
+              icon={<FilterIcon name="director" />}
+              value={fDirector}
+              options={employeeOptions}
+              allLabel={t('calendar.allDirectors')}
+              onChange={setFDirector}
+            />
+            <FilterDropdown
               label={t('calendar.filterStatus')}
               icon={<FilterIcon name="status" />}
               value={fStatus}
@@ -918,7 +839,6 @@ export default function ScheduleCalendar({
             />
           </div>
         </div>
->>>>>>> 0a0a0c12b154b064423d5994226669e8b407b18e
       )}
 
       {error && <div role="alert" className="app-alert app-alert--error">{error}</div>}

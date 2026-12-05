@@ -3800,66 +3800,11 @@
     min-width: 0;
   }
 
-<<<<<<< HEAD
-  /* Mobile: two-row header — row 1 = date picker + Today, row 2 = ‹ toggle › */
-  .calendar-header {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    grid-template-areas:
-      "picker picker today"
-      "prev toggle next";
-    align-items: center;
-    column-gap: 8px;
-    row-gap: 10px;
-  }
-
-  .calendar-header-left,
-  .calendar-header-right {
-    display: contents;
-  }
-
-  .calendar-picker-wrap {
-    grid-area: picker;
-    min-width: 0;
-  }
-
-  .calendar-today-btn {
-    grid-area: today;
-    justify-self: end;
-  }
-
-  .calendar-nav-prev {
-    grid-area: prev;
-    justify-self: start;
-    width: 40px;
-    height: 40px;
-    background: #eef1f6;
-    border-radius: 50%;
-  }
-
-  .calendar-view-toggle {
-    grid-area: toggle;
-    justify-self: center;
-  }
-
-  .calendar-nav-next {
-    grid-area: next;
-    justify-self: end;
-    width: 40px;
-    height: 40px;
-    background: #eef1f6;
-    border-radius: 50%;
-  }
-
-  .calendar-nav-arrows {
-    gap: 6px;
-=======
   .calendar-header-left[data-view] .calendar-period-trigger {
     min-width: 0;
     max-width: 100%;
     justify-content: center;
     text-align: center;
->>>>>>> 0a0a0c12b154b064423d5994226669e8b407b18e
   }
 
   .calendar-picker-popover {

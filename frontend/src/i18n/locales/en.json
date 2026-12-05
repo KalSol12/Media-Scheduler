@@ -64,13 +64,10 @@
   "roles": {
     "reporter": "Reporter",
     "cameraman": "Cameraman",
-<<<<<<< HEAD
     "director": "Director",
     "manager": "Manager",
-    "assistantManager": "Assistant Manager"
-=======
+    "assistantManager": "Assistant Manager",
     "noneAvailable": "No roles available"
->>>>>>> 0a0a0c12b154b064423d5994226669e8b407b18e
   },
   "pages": {
     "schedules": "Schedules",
@@ -158,12 +155,9 @@
     "allLocations": "All locations",
     "allReporters": "All reporters",
     "allCameramen": "All cameramen",
-<<<<<<< HEAD
     "allDirectors": "All directors",
-=======
     "clearFilters": "Clear all",
     "noMatches": "No matches found",
->>>>>>> 0a0a0c12b154b064423d5994226669e8b407b18e
     "more": "more",
     "noSchedulesDay": "No schedules for this day.",
     "weekdaysShort": [
