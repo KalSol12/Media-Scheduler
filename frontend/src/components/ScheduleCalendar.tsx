@@ -31,6 +31,7 @@ import {
   type EcDate,
 } from '../utils/ethiopian'
 import ScheduleDetailsModal from './ScheduleDetailsModal'
+import { FilterDropdown, type FilterOption } from './schedulePickers'
 
 type View = 'week' | 'month' | 'year'
 
@@ -103,6 +104,60 @@ function Chip({
   )
 }
 
+function FilterIcon({
+  name,
+}: {
+  name: 'filter' | 'program' | 'location' | 'reporter' | 'cameraman' | 'status'
+}) {
+  const strokeProps = {
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 1.6,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+  }
+
+  return (
+    <svg width="15" height="15" viewBox="0 0 20 20" {...strokeProps} aria-hidden="true">
+      {name === 'filter' && (
+        <>
+          <path d="M3.5 5.5h13M6 10h8M8.5 14.5h3" />
+        </>
+      )}
+      {name === 'program' && (
+        <>
+          <rect x="3.2" y="4.2" width="13.6" height="11.6" rx="2.6" />
+          <path d="m8.4 7.8 3.8 2.2-3.8 2.2V7.8Z" />
+        </>
+      )}
+      {name === 'location' && (
+        <>
+          <path d="M10 16.8s-4.8-4.2-4.8-8a4.8 4.8 0 0 1 9.6 0c0 3.8-4.8 8-4.8 8Z" />
+          <circle cx="10" cy="8.8" r="1.8" />
+        </>
+      )}
+      {name === 'reporter' && (
+        <>
+          <circle cx="10" cy="7.6" r="2.8" />
+          <path d="M4.8 16.2a5.2 5.2 0 0 1 10.4 0" />
+        </>
+      )}
+      {name === 'cameraman' && (
+        <>
+          <rect x="3" y="6.6" width="10.4" height="8.4" rx="2.2" />
+          <path d="m13.4 9.4 3.6-1.8v6.4l-3.6-1.8" />
+        </>
+      )}
+      {name === 'status' && (
+        <>
+          <circle cx="10" cy="10" r="6" />
+          <circle cx="10" cy="10" r="1.7" fill="currentColor" stroke="none" />
+        </>
+      )}
+    </svg>
+  )
+}
+
 export default function ScheduleCalendar({
   title,
   showContentFilters = true,
@@ -117,6 +172,7 @@ export default function ScheduleCalendar({
   const [view, setView] = useState<View>('week')
   const [todayEc] = useState<EcDate>(() => toEthiopic(new Date()))
   const [cursor, setCursor] = useState<EcDate>(() => todayEc)
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [pickerDate, setPickerDate] = useState<EcDate>(() => cursor)
   const [pickerMode, setPickerMode] = useState<'days' | 'months' | 'years'>('days')
@@ -214,6 +270,46 @@ export default function ScheduleCalendar({
     [schedules, fProgram, fLocation, fStatus, fReporter, fCameraman, fDirector, employees],
   )
 
+  const programOptions = useMemo<FilterOption[]>(
+    () => programs.map((p) => ({ value: String(p.id), label: p.title })),
+    [programs],
+  )
+
+  const locationOptions = useMemo<FilterOption[]>(
+    () => locations.map((l) => ({ value: String(l.id), label: l.locationName })),
+    [locations],
+  )
+
+  const employeeOptions = useMemo<FilterOption[]>(
+    () => employees.map((e) => ({ value: String(e.id), label: e.fullName })),
+    [employees],
+  )
+
+  const statusOptions = useMemo<FilterOption[]>(
+    () =>
+      Object.keys(statusKey).map((v) => ({
+        value: v,
+        label: t(statusKey[Number(v)]),
+      })),
+    [t],
+  )
+
+  const activeFilterCount = [
+    fProgram,
+    fLocation,
+    fReporter,
+    fCameraman,
+    fStatus,
+  ].filter(Boolean).length
+
+  const clearFilters = () => {
+    setFProgram('')
+    setFLocation('')
+    setFReporter('')
+    setFCameraman('')
+    setFStatus('')
+  }
+
   const onDate = (ec: EcDate) =>
     filtered
       .filter((s) => sameEcDay(s.startTime, ec))
@@ -240,6 +336,10 @@ export default function ScheduleCalendar({
     ec.day === todayEc.day
 
   const weekdaysShort = t('calendar.weekdaysShort', {
+    returnObjects: true,
+  }) as string[]
+
+  const weekdaysFull = t('calendar.weekdays', {
     returnObjects: true,
   }) as string[]
 
@@ -282,6 +382,37 @@ export default function ScheduleCalendar({
     while (cells.length % 7 !== 0) cells.push(null)
     return cells
   }, [cursor])
+
+  // Compact mobile month grid (leading/trailing outside days included)
+  const mobileMonthCells = useMemo(() => {
+    const daysInCurrent = ecDaysInMonth(cursor.year, cursor.month)
+    const offset = ecWeekdayIndex({ year: cursor.year, month: cursor.month, day: 1 })
+    const prevMonth = ecAddMonths({ year: cursor.year, month: cursor.month, day: 1 }, -1)
+    const prevDays = ecDaysInMonth(prevMonth.year, prevMonth.month)
+    const nextMonth = ecAddMonths({ year: cursor.year, month: cursor.month, day: 1 }, 1)
+
+    const cells: { ec: EcDate; outside: boolean }[] = []
+    for (let i = offset - 1; i >= 0; i--) {
+      cells.push({
+        ec: { year: prevMonth.year, month: prevMonth.month, day: prevDays - i },
+        outside: true,
+      })
+    }
+    for (let d = 1; d <= daysInCurrent; d++) {
+      cells.push({
+        ec: { year: cursor.year, month: cursor.month, day: d },
+        outside: false,
+      })
+    }
+    let nextDay = 1
+    while (cells.length % 7 !== 0) {
+      cells.push({
+        ec: { year: nextMonth.year, month: nextMonth.month, day: nextDay++ },
+        outside: true,
+      })
+    }
+    return cells
+  }, [cursor.year, cursor.month])
 
   // Mini-calendar grid for the header dropdown (42 cells / 6 weeks max, Monday start)
   const miniCalCells = useMemo(() => {
@@ -335,13 +466,21 @@ export default function ScheduleCalendar({
     })
   }
 
-  const selectCls =
-    'border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white'
-
   return (
     <div className="calendar-page">
       <header className="calendar-header surface-card" aria-label={title}>
-        <div className="calendar-header-left">
+        <div className="calendar-header-left" data-view={view}>
+          <button
+            type="button"
+            className="calendar-icon-btn"
+            onClick={() => navigate(-1)}
+            aria-label={t('common.previous')}
+          >
+            <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M12.5 5L7.5 10l5 5" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+
           <div className="calendar-picker-wrap" ref={pickerRef}>
             <button
               type="button"
@@ -571,11 +710,9 @@ export default function ScheduleCalendar({
             )}
           </div>
 
-        </div>
-
-        <div className="calendar-header-right">
           <button
             type="button"
+<<<<<<< HEAD
             className="calendar-today-btn"
             onClick={() => setCursor(todayEc)}
           >
@@ -586,11 +723,19 @@ export default function ScheduleCalendar({
             className="calendar-icon-btn calendar-nav-prev"
             onClick={() => navigate(-1)}
             aria-label={t('common.previous')}
+=======
+            className="calendar-icon-btn"
+            onClick={() => navigate(1)}
+            aria-label={t('common.next')}
+>>>>>>> 0a0a0c12b154b064423d5994226669e8b407b18e
           >
             <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <path d="M12.5 5L7.5 10l5 5" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M7.5 5l5 5-5 5" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </button>
+        </div>
+
+        <div className="calendar-header-right">
           <div className="calendar-view-toggle" role="group" aria-label={title}>
             {(['week', 'month', 'year'] as View[]).map((v) => (
               <button
@@ -604,6 +749,7 @@ export default function ScheduleCalendar({
               </button>
             ))}
           </div>
+<<<<<<< HEAD
           <button
             type="button"
             className="calendar-icon-btn calendar-nav-next"
@@ -614,17 +760,34 @@ export default function ScheduleCalendar({
               <path d="M7.5 5l5 5-5 5" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </button>
+=======
+          {showContentFilters && (
+            <button
+              type="button"
+              className={`calendar-mobile-filter-btn ${mobileFiltersOpen || activeFilterCount > 0 ? 'is-active' : ''}`}
+              onClick={() => setMobileFiltersOpen((open) => !open)}
+              aria-expanded={mobileFiltersOpen}
+              aria-controls="calendar-filters"
+            >
+              <FilterIcon name="filter" />
+              <span>{t('calendar.filters')}</span>
+              {activeFilterCount > 0 && (
+                <span className="calendar-mobile-filter-count">
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
+          )}
+>>>>>>> 0a0a0c12b154b064423d5994226669e8b407b18e
         </div>
       </header>
 
       {showContentFilters && (
-      <div className="calendar-filters surface-card">
-        <select
-          value={fProgram}
-          aria-label={t('calendar.filterProgram')}
-          onChange={(e) => setFProgram(e.target.value)}
-          className={selectCls}
+        <div
+          id="calendar-filters"
+          className={`calendar-filters surface-card ${mobileFiltersOpen ? 'is-mobile-open' : ''}`}
         >
+<<<<<<< HEAD
           <option value="">{t('calendar.allPrograms')}</option>
           {programs.map((p) => (
             <option key={p.id} value={p.id}>
@@ -698,6 +861,64 @@ export default function ScheduleCalendar({
           ))}
         </select>
       </div>
+=======
+          <div className="calendar-filters-heading">
+            <span className="calendar-filters-title">{t('calendar.filters')}</span>
+            {activeFilterCount > 0 && (
+              <button
+                type="button"
+                className="calendar-filters-clear"
+                onClick={clearFilters}
+              >
+                <span aria-hidden="true">×</span>
+                {t('calendar.clearFilters')}
+              </button>
+            )}
+          </div>
+          <div className="calendar-filters-grid">
+            <FilterDropdown
+              label={t('calendar.filterProgram')}
+              icon={<FilterIcon name="program" />}
+              value={fProgram}
+              options={programOptions}
+              allLabel={t('calendar.allPrograms')}
+              onChange={setFProgram}
+            />
+            <FilterDropdown
+              label={t('calendar.filterLocation')}
+              icon={<FilterIcon name="location" />}
+              value={fLocation}
+              options={locationOptions}
+              allLabel={t('calendar.allLocations')}
+              onChange={setFLocation}
+            />
+            <FilterDropdown
+              label={t('calendar.filterReporter')}
+              icon={<FilterIcon name="reporter" />}
+              value={fReporter}
+              options={employeeOptions}
+              allLabel={t('calendar.allReporters')}
+              onChange={setFReporter}
+            />
+            <FilterDropdown
+              label={t('calendar.filterCameraman')}
+              icon={<FilterIcon name="cameraman" />}
+              value={fCameraman}
+              options={employeeOptions}
+              allLabel={t('calendar.allCameramen')}
+              onChange={setFCameraman}
+            />
+            <FilterDropdown
+              label={t('calendar.filterStatus')}
+              icon={<FilterIcon name="status" />}
+              value={fStatus}
+              options={statusOptions}
+              allLabel={t('calendar.allStatuses')}
+              onChange={setFStatus}
+            />
+          </div>
+        </div>
+>>>>>>> 0a0a0c12b154b064423d5994226669e8b407b18e
       )}
 
       {error && <div role="alert" className="app-alert app-alert--error">{error}</div>}
@@ -852,77 +1073,220 @@ export default function ScheduleCalendar({
           </div>
         </div>
       ) : (
-        <div className="surface-card calendar-month-scroll">
-          <div className="calendar-weekdays">
-            {weekdaysShort.map((d) => (
-              <div
-                key={d}
-                className="calendar-weekday"
-              >
-                {d}
-              </div>
-            ))}
-          </div>
-          <div className="calendar-month-grid">
-            {monthCells.map((ec, i) => {
-              const items = ec ? onDate(ec) : []
-              const today = ec ? isToday(ec) : false
-              const selected = ec ? sameDate(ec, cursor) : false
-              const cellContent = ec ? (
-                <>
-                  <div
-                    className={`calendar-day-number ${today ? 'is-today' : ''} ${selected ? 'is-selected' : ''}`}
-                  >
-                    {ec.day}
+        <>
+          <div className="calendar-mobile-month">
+            <div className="surface-card calendar-mobile-card">
+              <div className="calendar-mobile-weekdays">
+                {weekdaysShort.map((d) => (
+                  <div key={d} className="calendar-mobile-weekday">
+                    {d.slice(0, 2)}
                   </div>
-                  <div className="calendar-events">
-                    {items.slice(0, 4).map((s) => (
-                      <Chip
-                        key={s.id}
-                        s={s}
-                        compact
-                        onClick={readOnly ? () => setViewing(s) : undefined}
-                      />
-                    ))}
-                    {items.length > 4 && (
-                      <div className="calendar-more-count">
-                        +{items.length - 4} {t('calendar.more')}
-                      </div>
+                ))}
+              </div>
+              <div className="calendar-mobile-grid">
+                {mobileMonthCells.map(({ ec, outside }) => {
+                  const items = onDate(ec)
+                  const today = isToday(ec)
+                  const selected = sameDate(ec, cursor)
+                  const uniqueStatuses = Array.from(new Set(items.map((s) => s.status))).slice(0, 3)
+                  return (
+                    <button
+                      key={`mob-${ecLabelShort(ec)}`}
+                      type="button"
+                      onClick={() => setCursor(ec)}
+                      aria-label={ecLabelShort(ec)}
+                      aria-current={selected ? 'date' : undefined}
+                      className={[
+                        'calendar-mobile-day',
+                        outside ? 'is-outside' : '',
+                        today ? 'is-today' : '',
+                        selected ? 'is-selected' : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                    >
+                      <span className="calendar-mobile-day-num">{ec.day}</span>
+                      {uniqueStatuses.length > 0 && (
+                        <span className="calendar-mobile-dots" aria-hidden="true">
+                          {uniqueStatuses.map((status) => (
+                            <span
+                              key={status}
+                              className={`calendar-mobile-dot ${statusTone[status] ?? 'status-draft'}`}
+                            />
+                          ))}
+                        </span>
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+
+              <div className="calendar-mobile-legend">
+                {Object.keys(statusKey).map((v) => (
+                  <span key={v} className="calendar-mobile-legend-item">
+                    <span className={`calendar-mobile-legend-bar ${statusTone[Number(v)]}`} />
+                    <span>{t(statusKey[Number(v)])}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {(() => {
+              const selectedDayItems = onDate(cursor)
+              return (
+                <section className="calendar-mobile-agenda surface-card" aria-label={ecLabelShort(cursor)}>
+                  <div className="calendar-mobile-agenda-header">
+                    <div className="calendar-mobile-agenda-copy">
+                      <h2>
+                        {weekdaysFull[ecWeekdayIndex(cursor)]}, {cursor.day}{' '}
+                        {monthNames[cursor.month - 1]}
+                      </h2>
+                      <p>
+                        {selectedDayItems.length > 0
+                          ? t('daySchedule.totalEntries', { count: selectedDayItems.length })
+                          : t('calendar.noSchedulesDay')}
+                      </p>
+                    </div>
+                    {!readOnly && (
+                      <Link
+                        to={`/schedule/day/${ecPathParam(cursor)}`}
+                        className="calendar-mobile-new-btn"
+                      >
+                        <span aria-hidden="true">+</span>
+                        <span>{t('common.new')}</span>
+                      </Link>
                     )}
                   </div>
-                </>
-              ) : null
 
-              if (readOnly) {
+                  {selectedDayItems.length > 0 && (
+                    <div className="calendar-mobile-agenda-list">
+                      {selectedDayItems.map((s) => {
+                        const reporters = reporterNames(s)
+                        const meta = [s.locationName, s.workContent || reporters]
+                          .filter(Boolean)
+                          .join(' · ')
+                        const itemBody = (
+                          <>
+                            <div className="calendar-mobile-agenda-time">
+                              <span>{ethiopianClock(new Date(s.startTime))}</span>
+                              <span>{ethiopianClock(new Date(s.endTime))}</span>
+                            </div>
+                            <span
+                              className={`calendar-mobile-agenda-bar ${statusTone[s.status] ?? 'status-draft'}`}
+                              aria-hidden="true"
+                            />
+                            <div className="calendar-mobile-agenda-main">
+                              <strong>{s.programTitle ?? `#${s.programId}`}</strong>
+                              {meta && <span>{meta}</span>}
+                            </div>
+                            <span className={`calendar-mobile-agenda-status ${statusTone[s.status] ?? 'status-draft'}`}>
+                              {statusKey[s.status] ? t(statusKey[s.status]) : s.status}
+                            </span>
+                          </>
+                        )
+
+                        if (readOnly) {
+                          return (
+                            <button
+                              key={s.id}
+                              type="button"
+                              onClick={() => setViewing(s)}
+                              className="calendar-mobile-agenda-item"
+                            >
+                              {itemBody}
+                            </button>
+                          )
+                        }
+
+                        return (
+                          <Link
+                            key={s.id}
+                            to={`/schedule/day/${ecPathParam(cursor)}`}
+                            className="calendar-mobile-agenda-item"
+                          >
+                            {itemBody}
+                          </Link>
+                        )
+                      })}
+                    </div>
+                  )}
+                </section>
+              )
+            })()}
+          </div>
+
+          <div className="surface-card calendar-month-scroll">
+            <div className="calendar-weekdays">
+              {weekdaysShort.map((d) => (
+                <div
+                  key={d}
+                  className="calendar-weekday"
+                >
+                  {d}
+                </div>
+              ))}
+            </div>
+            <div className="calendar-month-grid">
+              {monthCells.map((ec, i) => {
+                const items = ec ? onDate(ec) : []
+                const today = ec ? isToday(ec) : false
+                const selected = ec ? sameDate(ec, cursor) : false
+                const cellContent = ec ? (
+                  <>
+                    <div
+                      className={`calendar-day-number ${today ? 'is-today' : ''} ${selected ? 'is-selected' : ''}`}
+                    >
+                      {ec.day}
+                    </div>
+                    <div className="calendar-events">
+                      {items.slice(0, 4).map((s) => (
+                        <Chip
+                          key={s.id}
+                          s={s}
+                          compact
+                          onClick={readOnly ? () => setViewing(s) : undefined}
+                        />
+                      ))}
+                      {items.length > 4 && (
+                        <div className="calendar-more-count">
+                          +{items.length - 4} {t('calendar.more')}
+                        </div>
+                      )}
+                    </div>
+                  </>
+                ) : null
+
+                if (readOnly) {
+                  return (
+                    <div
+                      key={ec ? ecLabelShort(ec) : `blank-${i}`}
+                      onClick={() => ec && setCursor(ec)}
+                      className={`calendar-day-cell is-readonly ${ec ? '' : 'is-empty'} ${selected ? 'is-selected' : ''}`}
+                      aria-current={selected ? 'date' : undefined}
+                    >
+                      {cellContent}
+                    </div>
+                  )
+                }
+
                 return (
-                  <div
+                  <Link
                     key={ec ? ecLabelShort(ec) : `blank-${i}`}
-                    onClick={() => ec && setCursor(ec)}
-                    className={`calendar-day-cell is-readonly ${ec ? '' : 'is-empty'} ${selected ? 'is-selected' : ''}`}
+                    to={ec ? `/schedule/day/${ecPathParam(ec)}` : '#'}
+                    className={`calendar-day-cell ${ec ? '' : 'is-empty'} ${selected ? 'is-selected' : ''}`}
                     aria-current={selected ? 'date' : undefined}
                   >
                     {cellContent}
-                  </div>
+                  </Link>
                 )
-              }
-
-              return (
-                <Link
-                  key={ec ? ecLabelShort(ec) : `blank-${i}`}
-                  to={ec ? `/schedule/day/${ecPathParam(ec)}` : '#'}
-                  className={`calendar-day-cell ${ec ? '' : 'is-empty'} ${selected ? 'is-selected' : ''}`}
-                  aria-current={selected ? 'date' : undefined}
-                >
-                  {cellContent}
-                </Link>
-              )
-            })}
+              })}
+            </div>
           </div>
-        </div>
+        </>
       )}
 
       {/* Legend */}
-      <div className="status-legend">
+      <div className={`status-legend ${view === 'month' ? 'is-hidden-mobile' : ''}`}>
         {Object.keys(statusKey).map((v) => (
           <span key={v} className="status-legend-item">
             <span className={`status-legend-dot ${statusTone[Number(v)]}`} />

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getAuditLogs, type AuditLog } from '../api/client'
+import { AuditFilterIcon, FilterDropdown } from '../components/schedulePickers'
 
 export default function AuditPage() {
   const { t } = useTranslation()
@@ -31,15 +32,19 @@ export default function AuditPage() {
           <p className="page-eyebrow">{t('nav.management')}</p>
           <h1>{t('pages.audit')}</h1>
         </div>
-        <select
-          value={entityType}
-          onChange={(e) => setEntityType(e.target.value)}
-          aria-label={t('audit.allEntities')}
-        >
-          <option value="">{t('audit.allEntities')}</option>
-          <option value="Schedule">Schedule</option>
-          <option value="Employee">Employee</option>
-        </select>
+        <div className="audit-filter">
+          <FilterDropdown
+            label={t('audit.entity')}
+            icon={<AuditFilterIcon />}
+            value={entityType}
+            options={[
+              { value: 'Schedule', label: t('audit.schedule') },
+              { value: 'Employee', label: t('audit.employee') },
+            ]}
+            allLabel={t('audit.allEntities')}
+            onChange={setEntityType}
+          />
+        </div>
       </div>
 
       {error && <div role="alert" className="app-alert app-alert--error">{error}</div>}

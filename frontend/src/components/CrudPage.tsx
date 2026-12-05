@@ -11,7 +11,7 @@ import { useTranslation } from 'react-i18next'
 export interface FieldConfig {
   key: string
   label: string
-  type: 'text' | 'number' | 'checkbox' | 'select' | 'multiselect'
+  type: 'text' | 'number' | 'checkbox' | 'select' | 'multiselect' | 'radio'
   required?: boolean
   options?: { value: string | number; label: string }[]
   showInTable?: boolean
@@ -98,8 +98,15 @@ export default function CrudPage<T extends { id: number }>({
         setOpenField(null)
       }
     }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpenField(null)
+    }
     document.addEventListener('mousedown', handlePointerDown)
-    return () => document.removeEventListener('mousedown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
   }, [openField])
 
   const startCreate = () => {
@@ -141,7 +148,7 @@ export default function CrudPage<T extends { id: number }>({
         }
         if (f.type === 'number') return [f.key, Number(v)]
         if (
-          f.type === 'select' &&
+          (f.type === 'select' || f.type === 'radio') &&
           f.options?.every((o) => typeof o.value === 'number')
         )
           return [f.key, v === '' ? '' : Number(v)]
@@ -287,29 +294,95 @@ export default function CrudPage<T extends { id: number }>({
                 role="listbox"
                 aria-multiselectable="true"
               >
-                {f.options?.map((o) => {
-                  const valStr = String(o.value)
-                  const checked = current.includes(valStr)
-                  return (
-                    <label
-                      key={valStr}
-                      className={`crud-multiselect-option ${checked ? 'is-checked' : ''}`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={(e) => {
-                          const next = e.target.checked
-                            ? [...current, valStr]
-                            : current.filter((x) => x !== valStr)
+                {f.options?.length ? (
+                  f.options.map((o) => {
+                    const valStr = String(o.value)
+                    const checked = current.includes(valStr)
+                    return (
+                      <button
+                        key={valStr}
+                        type="button"
+                        role="option"
+                        aria-selected={checked}
+                        className={`crud-multiselect-option ${checked ? 'is-checked' : ''}`}
+                        onClick={() => {
+                          const next = checked
+                            ? current.filter((x) => x !== valStr)
+                            : [...current, valStr]
                           setForm({ ...form, [f.key]: next })
                         }}
-                      />
-                      <span>{o.label}</span>
-                    </label>
-                  )
-                })}
+                      >
+                        <span className="crud-multiselect-option-label">
+                          {o.label}
+                        </span>
+                        {checked && (
+                          <svg
+                            className="crud-multiselect-check"
+                            width="14"
+                            height="14"
+                            viewBox="0 0 20 20"
+                            fill="none"
+                            aria-hidden="true"
+                          >
+                            <path
+                              d="m4.5 10.5 3.5 3.5 7.5-8"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          </svg>
+                        )}
+                      </button>
+                    )
+                  })
+                ) : (
+                  <p className="crud-multiselect-empty">
+                    {t('calendar.noMatches')}
+                  </p>
+                )}
               </div>
+            )}
+          </div>
+        </div>
+      )
+    }
+
+    if (f.type === 'radio') {
+      const value = String(form[f.key] ?? '')
+      return (
+        <div key={f.key} className="block text-sm">
+          <span className="block text-slate-600 mb-1">
+            {f.label}
+            {f.required && <span className="text-red-500"> *</span>}
+          </span>
+          <div
+            className="crud-radio-group"
+            role="radiogroup"
+            aria-label={f.label}
+          >
+            {f.options?.length ? (
+              f.options.map((o) => {
+                const valStr = String(o.value)
+                return (
+                  <label
+                    key={valStr}
+                    className={`crud-radio-option ${value === valStr ? 'is-checked' : ''}`}
+                  >
+                    <input
+                      type="radio"
+                      name={f.key}
+                      value={valStr}
+                      required={f.required}
+                      checked={value === valStr}
+                      onChange={() => setForm({ ...form, [f.key]: valStr })}
+                    />
+                    <span>{o.label}</span>
+                  </label>
+                )
+              })
+            ) : (
+              <p className="crud-radio-empty">{t('roles.noneAvailable')}</p>
             )}
           </div>
         </div>

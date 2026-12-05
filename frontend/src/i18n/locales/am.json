@@ -64,9 +64,13 @@
   "roles": {
     "reporter": "ጋዜጠኛ",
     "cameraman": "ካሜራማን",
+<<<<<<< HEAD
     "director": "ዳይሬክተር",
     "manager": "ሥራ አስኪያጅ",
     "assistantManager": "ረዳት ሥራ አስኪያጅ"
+=======
+    "noneAvailable": "ምንም ሚናዎች አልተገኙም"
+>>>>>>> 0a0a0c12b154b064423d5994226669e8b407b18e
   },
   "pages": {
     "schedules": "መርሐግብሮች",
@@ -155,7 +159,12 @@
     "allLocations": "ሁሉም ቦታዎች",
     "allReporters": "ሁሉም ጋዜጠኞች",
     "allCameramen": "ሁሉም ካሜራማኖች",
+<<<<<<< HEAD
     "allDirectors": "ሁሉም ዳይሬክተሮች",
+=======
+    "clearFilters": "ሁሉንም አጽዳ",
+    "noMatches": "ምንም አልተገኘም",
+>>>>>>> 0a0a0c12b154b064423d5994226669e8b407b18e
     "more": "ተጨማሪ",
     "noSchedulesDay": "በዚህ ቀን ምንም መርሐግብሮች የሉም።",
     "weekdays": [
@@ -217,6 +226,8 @@
     "performedBy": "የሰራው",
     "details": "ዝርዝሮች",
     "allEntities": "ሁሉም ንጥረ ነገሮች",
+    "schedule": "መርሐግብር",
+    "employee": "ሰራተኛ",
     "noEntries": "ምንም የኦዲት መዝገቦች የሉም።"
   },
   "approvals": {

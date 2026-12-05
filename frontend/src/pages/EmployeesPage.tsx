@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import CrudPage, { type FieldConfig } from '../components/CrudPage'
 import {
@@ -14,31 +14,38 @@ import { PersonnelRole, type Employee } from '../api/types'
 
 interface EmployeeRow extends Employee {
   roles: PersonnelRole[]
+  role: PersonnelRole | null
 }
 
+<<<<<<< HEAD
 const ALL_ROLES: PersonnelRole[] = [
   PersonnelRole.Reporter,
   PersonnelRole.Cameraman,
   PersonnelRole.Director,
 ]
 
+=======
+>>>>>>> 0a0a0c12b154b064423d5994226669e8b407b18e
 export default function EmployeesPage() {
   const { t } = useTranslation()
+  const [roleCatalog, setRoleCatalog] = useState<PersonnelRole[]>([])
 
-  const roleLabels: Record<PersonnelRole, string> = {
+  const roleLabels: Record<number, string> = {
     [PersonnelRole.Reporter]: t('roles.reporter'),
     [PersonnelRole.Cameraman]: t('roles.cameraman'),
     [PersonnelRole.Director]: t('roles.director'),
   }
+  const roleLabel = (role: PersonnelRole) =>
+    roleLabels[role] ?? `${t('schedules.role')} ${role}`
 
   const fields: FieldConfig[] = [
     { key: 'employeeCode', label: t('auth.employeeCode'), type: 'text', required: true },
     { key: 'fullName', label: t('auth.fullName'), type: 'text', required: true },
     {
-      key: 'roles',
+      key: 'role',
       label: t('schedules.role'),
-      type: 'multiselect',
-      options: ALL_ROLES.map((r) => ({ value: r, label: roleLabels[r] })),
+      type: 'radio',
+      options: roleCatalog.map((r) => ({ value: r, label: roleLabel(r) })),
     },
   ]
 
@@ -47,18 +54,37 @@ export default function EmployeesPage() {
       getEmployees(),
       getRoleAssignments(),
     ])
-    return employees.map((emp) => ({
-      ...emp,
-      roles: ALL_ROLES.filter((role) =>
-        assignments.some((a) => a.employeeId === emp.id && a.role === role && a.isActive),
-      ),
-    }))
+    // Roles are stored on employee role assignments; the dropdown mirrors the
+    // distinct role values that already exist in the database.
+    setRoleCatalog(
+      Array.from(new Set(assignments.map((a) => a.role))).sort((a, b) => a - b),
+    )
+    return employees.map((emp) => {
+      const roles = Array.from(
+        new Set(
+          assignments
+            .filter((a) => a.employeeId === emp.id && a.isActive)
+            .map((a) => a.role),
+        ),
+      ).sort((a, b) => a - b)
+      return { ...emp, roles, role: roles[0] ?? null }
+    })
   }, [])
 
-  const syncRoles = async (employeeId: number, desired: PersonnelRole[]) => {
+  const syncRole = async (employeeId: number, desired: PersonnelRole | null) => {
     const existingAll = await getRoleAssignments()
-    for (const role of ALL_ROLES) {
-      const want = desired.includes(role)
+    const employeeRoles = existingAll
+      .filter((a) => a.employeeId === employeeId)
+      .map((a) => a.role)
+    const catalog = Array.from(
+      new Set([
+        ...roleCatalog,
+        ...employeeRoles,
+        ...(desired === null ? [] : [desired]),
+      ]),
+    )
+    for (const role of catalog) {
+      const want = role === desired
       const existing = existingAll.find((a) => a.employeeId === employeeId && a.role === role)
       if (want && !existing) {
         await createRoleAssignment({ employeeId, role, isActive: true })
@@ -70,24 +96,27 @@ export default function EmployeesPage() {
     }
   }
 
+  const selectedRole = (data: Record<string, unknown>): PersonnelRole | null => {
+    const raw = data.role
+    if (raw === '' || raw === null || raw === undefined) return null
+    const value = Number(raw)
+    return Number.isFinite(value) ? (value as PersonnelRole) : null
+  }
+
   const create = async (data: Record<string, unknown>) => {
-    const selectedRoles = Array.isArray(data.roles)
-      ? (data.roles as PersonnelRole[])
-      : []
+    const role = selectedRole(data)
     const created = await createEmployee({
       employeeCode: data.employeeCode,
       fullName: data.fullName,
       isActive: true,
     })
-    if (selectedRoles.length > 0) {
-      await syncRoles(created.id, selectedRoles)
+    if (role !== null) {
+      await syncRole(created.id, role)
     }
   }
 
   const update = async (id: number, data: Record<string, unknown>) => {
-    const selectedRoles = Array.isArray(data.roles)
-      ? (data.roles as PersonnelRole[])
-      : []
+    const role = selectedRole(data)
     await updateEmployee(id, {
       id,
       employeeCode: data.employeeCode,
@@ -95,7 +124,7 @@ export default function EmployeesPage() {
       createdAt: data.createdAt,
       isActive: Boolean(data.isActive),
     })
-    await syncRoles(id, selectedRoles)
+    await syncRole(id, role)
   }
 
   const toggleActive = async (row: EmployeeRow, isActive: boolean) => {
@@ -126,7 +155,7 @@ export default function EmployeesPage() {
                     key={r}
                     className={`role-pill ${r === PersonnelRole.Cameraman ? 'role-pill--cameraman' : r === PersonnelRole.Director ? 'role-pill--director' : 'role-pill--reporter'}`}
                   >
-                    {roleLabels[r]}
+                    {roleLabel(r)}
                   </span>
                 ))}
               </div>

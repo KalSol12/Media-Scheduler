@@ -19,6 +19,10 @@ import ScheduleActionsSelect from '../components/ScheduleActionsSelect'
 import ScheduleDetailsModal from '../components/ScheduleDetailsModal'
 import ScheduleForm from '../components/ScheduleForm'
 import {
+  FilterDropdown,
+  StatusFilterIcon,
+} from '../components/schedulePickers'
+import {
   ScheduleStatus,
   type DailyScheduleEntryDto,
 } from '../api/types'
@@ -267,26 +271,19 @@ export default function DaySchedulePage() {
       )}
 
       <div className="filter-toolbar schedule-filters">
-        <div className="filter-select-group">
-          <label htmlFor="day-status-filter" className="filter-select-label">
-            {t('schedules.status')}
-          </label>
-          <select
-            id="day-status-filter"
-            value={statusFilter === null ? '' : String(statusFilter)}
-            onChange={(e) =>
-              setStatusFilter(e.target.value === '' ? null : Number(e.target.value))
-            }
-            className="filter-select"
-          >
-            <option value="">{t('common.all')}</option>
-            {Object.keys(statusKey).map((v) => (
-              <option key={v} value={v}>
-                {t(statusKey[Number(v)])}
-              </option>
-            ))}
-          </select>
-        </div>
+        <FilterDropdown
+          label={t('schedules.status')}
+          icon={<StatusFilterIcon />}
+          value={statusFilter === null ? '' : String(statusFilter)}
+          options={Object.keys(statusKey).map((v) => ({
+            value: v,
+            label: t(statusKey[Number(v)]),
+          }))}
+          allLabel={t('calendar.allStatuses')}
+          onChange={(next) =>
+            setStatusFilter(next === '' ? null : Number(next))
+          }
+        />
         <label className="filter-checkbox">
           <input
             type="checkbox"
