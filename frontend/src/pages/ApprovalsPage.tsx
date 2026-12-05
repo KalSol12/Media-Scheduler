@@ -8,7 +8,11 @@ import {
   getRoleAssignments,
   getSchedules,
 } from '../api/client'
-import { MultiSelectDropdown } from '../components/schedulePickers'
+import {
+  ApprovalsFilterIcon,
+  FilterDropdown,
+  MultiSelectDropdown,
+} from '../components/schedulePickers'
 import { cameramanNames, reporterNames } from '../utils/personnel'
 import {
   ecLabel,
@@ -380,17 +384,17 @@ export default function ApprovalsPage() {
       )}
 
       <div className="filter-toolbar schedule-filters approvals-filters">
-        <div className="filter-select-group">
-          <select
-            value={view}
-            aria-label={t('approvals.decision')}
-            onChange={(e) => setView(e.target.value as 'pending' | 'decided')}
-            className="filter-select"
-          >
-            <option value="pending">{t('approvals.waitingTab')}</option>
-            <option value="decided">{t('approvals.approvedTab')}</option>
-          </select>
-        </div>
+        <FilterDropdown
+          label={t('nav.approvals')}
+          icon={<ApprovalsFilterIcon />}
+          value={view}
+          options={[
+            { value: 'pending', label: t('approvals.waitingTab') },
+            { value: 'decided', label: t('approvals.approvedTab') },
+          ]}
+          showPrefix={false}
+          onChange={(next) => setView(next === 'decided' ? 'decided' : 'pending')}
+        />
         <EcDateFilter value={dateFilter} onChange={setDateFilter} />
       </div>
 
