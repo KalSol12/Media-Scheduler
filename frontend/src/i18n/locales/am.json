@@ -145,6 +145,7 @@
     "withdrawCommentPrompt": "ለመመለስ አማካሪ ምክንያት (ለማንም ባዶ ይተው):"
   },
   "calendar": {
+    "era": "ዓም",
     "day": "ቀን",
     "week": "ሳምንት",
     "month": "ወር",
