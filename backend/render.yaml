@@ -20,4 +20,4 @@ services:
       - key: Jwt__Key
         generateValue: true
       - key: Cors__AllowedOrigins__0
-        value: https://YOUR-VERCEL-APP.vercel.app
+        value: https://frontend-five-kappa-22.vercel.app
