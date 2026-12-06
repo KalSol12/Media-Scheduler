@@ -30,6 +30,8 @@ interface ColumnConfig<T> {
 
 interface CrudPageProps<T extends { id: number }> {
   title: string
+  formIntro?: string
+  iconActions?: boolean
   fields: FieldConfig[]
   columns?: ColumnConfig<T>[]
   load: () => Promise<T[]>
@@ -50,6 +52,8 @@ const emptyForm = (fields: FieldConfig[]): FormValues =>
 
 export default function CrudPage<T extends { id: number }>({
   title,
+  formIntro,
+  iconActions = false,
   fields,
   columns,
   load,
@@ -457,10 +461,12 @@ export default function CrudPage<T extends { id: number }>({
           <h1>{title}</h1>
           <p className="page-subtitle">{t('crud.recordsCount', { count: rows.length })}</p>
         </div>
-        <button onClick={startCreate} className="app-button app-button--primary">
-          <span aria-hidden="true">+</span>
-          {t('crud.addNew')}
-        </button>
+        {!(formIntro && showForm) && (
+          <button onClick={startCreate} className="app-button app-button--primary">
+            <span aria-hidden="true">+</span>
+            {t('crud.addNew')}
+          </button>
+        )}
       </div>
 
       {error && (
@@ -472,10 +478,21 @@ export default function CrudPage<T extends { id: number }>({
       {showForm && (
         <form
           onSubmit={handleSubmit}
-          className="crud-form surface-card"
+          className={`crud-form surface-card ${formIntro ? 'crud-form--management-card' : ''}`}
+          data-field-count={formIntro ? fields.length : undefined}
         >
+          {formIntro && (
+            <div className="crud-form-card-heading">
+              <span className="crud-form-card-mark" aria-hidden="true">+</span>
+              <div>
+                <p className="page-eyebrow">{t('nav.management')}</p>
+                <h2>{t('crud.addNew')} {title}</h2>
+                <p>{formIntro}</p>
+              </div>
+            </div>
+          )}
           {fields.map(renderFormField)}
-          <div className="sm:col-span-2 lg:col-span-3 flex gap-2">
+          <div className="crud-form-card-actions sm:col-span-2 lg:col-span-3 flex gap-2">
             <button
               type="submit"
               disabled={saving}
@@ -524,17 +541,25 @@ export default function CrudPage<T extends { id: number }>({
                   <button
                     type="button"
                     onClick={() => startEdit(row)}
-                    className="app-button app-button--secondary app-button--small"
+                    className={iconActions ? 'crud-icon-action' : 'app-button app-button--secondary app-button--small'}
+                    aria-label={t('common.edit')}
+                    title={t('common.edit')}
                   >
-                    {t('common.edit')}
+                    {iconActions ? (
+                      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m14 5 5 5M4 20l4.2-.9L19 8.3a2.1 2.1 0 0 0-3-3L5.2 16.1 4 20Z" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                    ) : t('common.edit')}
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={() => handleDelete(row.id)}
-                  className="app-button app-button--danger app-button--small"
+                  className={iconActions ? 'crud-icon-action is-danger' : 'app-button app-button--danger app-button--small'}
+                  aria-label={t('common.delete')}
+                  title={t('common.delete')}
                 >
-                  {t('common.delete')}
+                  {iconActions ? (
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4.5 7h15M9 7V4.8h6V7m2.8 0-.8 13H7L6.2 7m3.3 3v6m5-6v6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                  ) : t('common.delete')}
                 </button>
               </div>
             </article>
@@ -611,17 +636,27 @@ export default function CrudPage<T extends { id: number }>({
                     <div className="flex gap-2">
                       {update && (
                         <button
+                          type="button"
                           onClick={() => startEdit(row)}
-                          className="table-action"
+                          className={iconActions ? 'table-action table-action--icon' : 'table-action'}
+                          aria-label={t('common.edit')}
+                          title={t('common.edit')}
                         >
-                          {t('common.edit')}
+                          {iconActions ? (
+                            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m14 5 5 5M4 20l4.2-.9L19 8.3a2.1 2.1 0 0 0-3-3L5.2 16.1 4 20Z" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                          ) : t('common.edit')}
                         </button>
                       )}
                       <button
+                        type="button"
                         onClick={() => handleDelete(row.id)}
-                          className="table-action table-action--danger"
+                        className={iconActions ? 'table-action table-action--icon table-action--danger' : 'table-action table-action--danger'}
+                        aria-label={t('common.delete')}
+                        title={t('common.delete')}
                       >
-                        {t('common.delete')}
+                        {iconActions ? (
+                          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4.5 7h15M9 7V4.8h6V7m2.8 0-.8 13H7L6.2 7m3.3 3v6m5-6v6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                        ) : t('common.delete')}
                       </button>
                     </div>
                   </td>
