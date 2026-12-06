@@ -599,6 +599,81 @@ export function EcDatePicker({
   )
 }
 
+function TimeWheelColumn({
+  label,
+  options,
+  selected,
+  onChange,
+  loop = true,
+}: {
+  label: string
+  options: string[]
+  selected: string
+  onChange: (value: string) => void
+  loop?: boolean
+}) {
+  const wheelRef = useRef<HTMLDivElement>(null)
+  const rowHeight = 40
+  const selectedIndex = Math.max(0, options.indexOf(selected))
+  const repeatedOptions = Array.from({ length: loop ? 5 : 1 }, (_, cycle) =>
+    options.map((option, index) => ({ option, index, cycle })),
+  ).flat()
+
+  useEffect(() => {
+    if (wheelRef.current) {
+      wheelRef.current.scrollTop = ((loop ? 2 * options.length : 0) + selectedIndex) * rowHeight
+    }
+  }, [])
+
+  return (
+    <div className="ec-time-column">
+      <span className="ec-time-column-label">{label}</span>
+      <div
+        ref={wheelRef}
+        className="ec-time-wheel"
+        role="listbox"
+        aria-label={label}
+        onScroll={(event) => {
+          const wheel = event.currentTarget
+          let virtualIndex = Math.round(wheel.scrollTop / rowHeight)
+          let index: number
+          if (loop) {
+            const cycle = Math.floor(virtualIndex / options.length)
+            index = ((virtualIndex % options.length) + options.length) % options.length
+            if (cycle < 1) {
+              virtualIndex += options.length * 2
+              wheel.scrollTop = virtualIndex * rowHeight
+            } else if (cycle >= 4) {
+              virtualIndex -= options.length * 2
+              wheel.scrollTop = virtualIndex * rowHeight
+            }
+          } else {
+            index = Math.max(0, Math.min(options.length - 1, virtualIndex))
+          }
+          if (options[index] !== selected) onChange(options[index])
+        }}
+      >
+        {repeatedOptions.map(({ option, index, cycle }) => (
+          <button
+            key={`${cycle}-${option}`}
+            type="button"
+            role="option"
+            aria-selected={option === selected}
+            className={`ec-time-wheel-option ${option === selected ? 'is-selected' : ''}`}
+            onClick={() => {
+              onChange(option)
+              const cycleOffset = loop ? options.length * 2 : 0
+              wheelRef.current?.scrollTo({ top: (cycleOffset + index) * rowHeight, behavior: 'smooth' })
+            }}
+          >
+            {option}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export function EcTimePicker({
   value,
   onChange,
@@ -606,62 +681,82 @@ export function EcTimePicker({
   value: EcTime
   onChange: (t: EcTime) => void
 }) {
-  const { t } = useTranslation()
-  const periodOptions =
-    value.hour <= 5 || value.hour === 12
-      ? [
-          { value: 'AM' as const, label: t('timePeriods.morning') },
-          { value: 'PM' as const, label: t('timePeriods.evening') },
-        ]
-      : [
-          { value: 'AM' as const, label: t('timePeriods.afternoon') },
-          { value: 'PM' as const, label: t('timePeriods.night') },
-        ]
+  const { t, i18n } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const [draft, setDraft] = useState(value)
+  const pickerRef = useRef<HTMLDivElement>(null)
+  const amharic = i18n.language.startsWith('am')
+
+  const periodLabels = amharic
+    ? { AM: 'ጠዋት', PM: 'ማታ' }
+    : { AM: 'AM', PM: 'PM' }
+
+  useEffect(() => {
+    if (!open) setDraft(value)
+  }, [value, open])
+
+  useEffect(() => {
+    if (!open) return
+    const closeOnOutsideClick = (event: MouseEvent) => {
+      if (!pickerRef.current?.contains(event.target as Node)) setOpen(false)
+    }
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', closeOnOutsideClick)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('mousedown', closeOnOutsideClick)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [open])
+
   return (
-    <div className="grid grid-cols-3 gap-2">
-      <select
-        required
-        value={value.hour}
-        onChange={(e) => onChange({ ...value, hour: Number(e.target.value) })}
-        className={selectCls}
-        aria-label={t('schedules.hour')}
+    <div className="ec-time-picker-wrap" ref={pickerRef}>
+      <button
+        type="button"
+        className="ec-time-trigger"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => {
+          setDraft(value)
+          setOpen((current) => !current)
+        }}
       >
-        {Array.from({ length: 12 }, (_, i) => i + 1).map((h) => (
-          <option key={h} value={h}>
-            {h}
-          </option>
-        ))}
-      </select>
-      <select
-        required
-        value={value.minute}
-        onChange={(e) =>
-          onChange({ ...value, minute: Number(e.target.value) })
-        }
-        className={selectCls}
-        aria-label={t('schedules.minute')}
-      >
-        {Array.from({ length: 12 }, (_, i) => i * 5).map((m) => (
-          <option key={m} value={m}>
-            {String(m).padStart(2, '0')}
-          </option>
-        ))}
-      </select>
-      <select
-        required
-        value={value.period}
-        onChange={(e) =>
-          onChange({ ...value, period: e.target.value as 'AM' | 'PM' })
-        }
-        className={selectCls}
-        aria-label={t('schedules.period')}
-      >
-        {periodOptions.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
+        <span>{`${String(value.hour).padStart(2, '0')} : ${String(value.minute).padStart(2, '0')} ${periodLabels[value.period]}`}</span>
+        <svg className="ec-time-trigger-chevron" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="m5.5 7.5 4.5 4.5 4.5-4.5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      {open && (
+        <div className="ec-time-popover" role="dialog" aria-label={t('schedules.period')}>
+          <div className="ec-time-popover-fields">
+            <TimeWheelColumn
+              label={t('schedules.hour')}
+              options={Array.from({ length: 12 }, (_, index) => String(index + 1).padStart(2, '0'))}
+              selected={String(draft.hour).padStart(2, '0')}
+              onChange={(hour) => setDraft((current) => ({ ...current, hour: Number(hour) }))}
+            />
+            <TimeWheelColumn
+              label={t('schedules.minute')}
+              options={Array.from({ length: 60 }, (_, index) => String(index).padStart(2, '0'))}
+              selected={String(draft.minute).padStart(2, '0')}
+              onChange={(minute) => setDraft((current) => ({ ...current, minute: Number(minute) }))}
+            />
+            <TimeWheelColumn
+              label={t('schedules.period')}
+              options={['AM', 'PM'].map((period) => periodLabels[period as 'AM' | 'PM'])}
+              selected={periodLabels[draft.period]}
+              loop={false}
+              onChange={(period) => setDraft((current) => ({ ...current, period: period === periodLabels.AM ? 'AM' : 'PM' }))}
+            />
+          </div>
+          <div className="ec-time-popover-actions">
+            <button type="button" className="app-button app-button--secondary" onClick={() => setOpen(false)}>{t('common.cancel')}</button>
+            <button type="button" className="app-button app-button--primary" onClick={() => { onChange(draft); setOpen(false) }}>{t('common.save')}</button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
