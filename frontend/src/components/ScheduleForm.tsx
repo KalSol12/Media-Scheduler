@@ -26,7 +26,7 @@ import {
   type EcDate,
   type EcTime,
 } from '../utils/ethiopian'
-import { EcDatePicker, EcTimePicker, PersonnelPicker, selectCls } from './schedulePickers'
+import { EcDatePicker, EcTimePicker, FilterDropdown, MultiSelectDropdown, selectCls } from './schedulePickers'
 
 interface ScheduleFormState {
   programId: string
@@ -149,6 +149,11 @@ export default function ScheduleForm({
     setSaving(true)
     setError(null)
     try {
+      if (!form.programId || !form.locationId) {
+        setError(t('schedules.selectRequired'))
+        setSaving(false)
+        return
+      }
       // Ethiopian date + clock selection -> local DateTime -> UTC ISO
       const ecDate = lockEcDate ?? form.ecDate
       const startLocal = ecToLocalDateTime(ecDate, form.startTime)
@@ -238,9 +243,18 @@ export default function ScheduleForm({
   return (
     <form onSubmit={handleSubmit} className="schedule-form surface-card">
       <div className="schedule-form-heading">
-        <div>
+        <div className="schedule-form-title-wrap">
+          <span className="schedule-form-mark" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+              <rect x="3.5" y="5" width="17" height="15.5" rx="3" stroke="currentColor" strokeWidth="1.7" />
+              <path d="M8 3.5v3M16 3.5v3M3.5 9.5h17M8 13h3m-3 3h5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+            </svg>
+          </span>
+          <div>
           <p className="page-eyebrow">{t('common.appName')}</p>
           <h2>{initial ? t('schedules.editSchedule') : t('schedules.newSchedule')}</h2>
+          <p className="schedule-form-description">{t('schedules.formDescription')}</p>
+          </div>
         </div>
         <button
           type="button"
@@ -251,65 +265,52 @@ export default function ScheduleForm({
           ×
         </button>
       </div>
-      {error && (
-        <div role="alert" className="sm:col-span-2 lg:col-span-3 app-alert app-alert--error whitespace-pre-line">
-          {error}
+      <section className="schedule-form-section schedule-form-details">
+        <div className="schedule-form-section-heading">
+          <div className="schedule-form-section-title"><span className="schedule-form-section-number">01</span><span>{t('schedules.detailsSection')}</span></div>
         </div>
-      )}
-      <label className="block text-sm">
-        <span className="block text-slate-600 mb-1">
-          {t('schedules.program')} <span className="text-red-500">*</span>
-        </span>
-        <select
-          required
-          value={form.programId}
-          onChange={(e) => setForm({ ...form, programId: e.target.value })}
-          className={selectCls}
-        >
-          <option value="">{t('schedules.selectPlaceholder')}</option>
-          {programs.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.title}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="block text-sm">
-        <span className="block text-slate-600 mb-1">
-          {t('schedules.location')} <span className="text-red-500">*</span>
-        </span>
-        <select
-          required
-          value={form.locationId}
-          onChange={(e) => setForm({ ...form, locationId: e.target.value })}
-          className={selectCls}
-        >
-          <option value="">{t('schedules.selectPlaceholder')}</option>
-          {locations.map((l) => (
-            <option key={l.id} value={l.id}>
-              {l.locationName}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="block text-sm">
-        <span className="block text-slate-600 mb-1">
-          {t('schedules.workContent')}
-        </span>
-        <input
-          type="text"
-          value={form.workContent}
-          onChange={(e) => setForm({ ...form, workContent: e.target.value })}
-          className="w-full border border-slate-300 rounded-lg px-2.5 py-2 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-shadow"
-        />
-      </label>
+        <div className="schedule-form-details-grid">
+          <div className="block text-sm">
+            <span className="block text-slate-600 mb-1">{t('schedules.program')} <span className="text-red-500">*</span></span>
+            <FilterDropdown
+              label={t('schedules.program')}
+              value={form.programId}
+              options={programs.map((p) => ({ value: String(p.id), label: p.title }))}
+              allLabel={t('schedules.selectPlaceholder')}
+              onChange={(programId) => setForm({ ...form, programId })}
+              showPrefix={false}
+            />
+          </div>
+          <div className="block text-sm">
+            <span className="block text-slate-600 mb-1">{t('schedules.location')} <span className="text-red-500">*</span></span>
+            <FilterDropdown
+              label={t('schedules.location')}
+              value={form.locationId}
+              options={locations.map((l) => ({ value: String(l.id), label: l.locationName }))}
+              allLabel={t('schedules.selectPlaceholder')}
+              onChange={(locationId) => setForm({ ...form, locationId })}
+              showPrefix={false}
+            />
+          </div>
+          <label className="block text-sm">
+            <span className="block text-slate-600 mb-1">{t('schedules.workContent')}</span>
+            <input type="text" value={form.workContent} onChange={(e) => setForm({ ...form, workContent: e.target.value })} className="w-full border border-slate-300 rounded-lg px-2.5 py-2 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-shadow" />
+          </label>
+        </div>
+      </section>
+      <section className="schedule-form-section schedule-form-timing">
+        <div className="schedule-form-section-heading">
+          <div className="schedule-form-section-title"><span className="schedule-form-section-number">02</span><span>{t('schedules.timingSection')}</span></div>
+        </div>
+        <div className="schedule-form-timing-grid">
       <div className="block text-sm">
         <span className="block text-slate-600 mb-1">
           {t('schedules.ethiopianDate')}{' '}
           <span className="text-red-500">*</span>
         </span>
         {lockEcDate ? (
-          <div className="border border-slate-200 bg-slate-50 rounded-lg px-3 py-2 text-sm text-gray-700">
+          <div className="schedule-form-locked-date">
+            <span aria-hidden="true">▦</span>
             {`${lockEcDate.day} ${monthNames[lockEcDate.month - 1]} ${lockEcDate.year}`}
           </div>
         ) : (
@@ -324,17 +325,6 @@ export default function ScheduleForm({
           </>
         )}
       </div>
-      <label className="block text-sm">
-        <span className="block text-slate-600 mb-1">
-          {t('schedules.preparedBy')}
-        </span>
-        <input
-          type="text"
-          value={form.preparedBy}
-          onChange={(e) => setForm({ ...form, preparedBy: e.target.value })}
-          className="w-full border border-slate-300 rounded-lg px-2.5 py-2 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-shadow"
-        />
-      </label>
       <label className="block text-sm">
         <span className="block text-slate-600 mb-1">
           {t('schedules.startTimeEc')} <span className="text-red-500">*</span>
@@ -353,18 +343,26 @@ export default function ScheduleForm({
           onChange={(t) => setForm({ ...form, endTime: t })}
         />
       </label>
-
-      <div
-        className={`grid grid-cols-1 gap-4 ${showCameramen ? 'sm:grid-cols-2 lg:grid-cols-3' : ''} sm:col-span-2 lg:col-span-3`}
-      >
+        </div>
+      </section>
+      <section className="schedule-form-section schedule-form-personnel">
+        <div className="schedule-form-section-heading">
+          <div className="schedule-form-section-title"><span className="schedule-form-section-number">03</span><span>{t('schedules.personnelSection')}</span></div>
+        </div>
+        <div className="schedule-form-personnel-grid">
+        <label className="block text-sm schedule-form-prepared-by">
+          <span className="block text-slate-600 mb-1">{t('schedules.preparedBy')}</span>
+          <input type="text" value={form.preparedBy} onChange={(e) => setForm({ ...form, preparedBy: e.target.value })} className="w-full border border-slate-300 rounded-lg px-2.5 py-2 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-shadow" />
+        </label>
         <div className="block text-sm">
           <span className="block text-slate-600 mb-1">
             {t('schedules.selectReporters')}
           </span>
-          <PersonnelPicker
+          <MultiSelectDropdown
             employees={reporters}
             selected={form.reporters}
             onChange={(v) => setForm({ ...form, reporters: v })}
+            placeholder={t('schedules.selectPlaceholder')}
             emptyText={t('schedules.noReportersAvailable')}
           />
           <span className="block text-xs text-gray-400 mt-1">
@@ -377,10 +375,11 @@ export default function ScheduleForm({
               <span className="block text-slate-600 mb-1">
                 {t('schedules.selectCameramen')}
               </span>
-              <PersonnelPicker
+              <MultiSelectDropdown
                 employees={cameramen}
                 selected={form.cameramen}
                 onChange={(v) => setForm({ ...form, cameramen: v })}
+                placeholder={t('schedules.selectPlaceholder')}
                 emptyText={t('schedules.noCameramenAvailable')}
               />
               <span className="block text-xs text-gray-400 mt-1">
@@ -391,10 +390,11 @@ export default function ScheduleForm({
               <span className="block text-slate-600 mb-1">
                 {t('schedules.selectDirectors')}
               </span>
-              <PersonnelPicker
+              <MultiSelectDropdown
                 employees={directors}
                 selected={form.directors}
                 onChange={(v) => setForm({ ...form, directors: v })}
+                placeholder={t('schedules.selectPlaceholder')}
                 emptyText={t('schedules.noDirectorsAvailable')}
               />
               <span className="block text-xs text-gray-400 mt-1">
@@ -403,13 +403,22 @@ export default function ScheduleForm({
             </div>
           </>
         )}
-      </div>
+        </div>
+        {error && (
+          <div role="alert" aria-live="assertive" className="schedule-form-error app-alert app-alert--error whitespace-pre-line">
+            <span className="schedule-form-error-icon" aria-hidden="true">!</span>
+            <span>{error}</span>
+          </div>
+        )}
+      </section>
 
-      <div className="sm:col-span-2 lg:col-span-3 flex gap-2">
+      <div className="schedule-form-actions">
+        <span className="schedule-form-review-note">{t('schedules.reviewBeforeCreate')}</span>
+        <div className="schedule-form-action-buttons">
         <button
           type="submit"
           disabled={saving}
-          className="app-button app-button--primary"
+          className="app-button app-button--primary schedule-form-submit"
         >
           {saving
             ? t('common.saving')
@@ -424,6 +433,7 @@ export default function ScheduleForm({
         >
           {t('common.cancel')}
         </button>
+        </div>
       </div>
     </form>
   )
