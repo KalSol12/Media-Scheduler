@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 type ScheduleAction = () => void | Promise<void>
@@ -19,7 +19,10 @@ export default function ScheduleActionsSelect({
   onDelete,
 }: ScheduleActionsSelectProps) {
   const { t } = useTranslation()
-  const [selectedAction, setSelectedAction] = useState('')
+  const [open, setOpen] = useState(false)
+  const [menuPosition, setMenuPosition] = useState<{ top: number; left: number; width: number } | null>(null)
+  const containerRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
 
   const actions: { value: string; label: string; run: ScheduleAction }[] = [
     { value: 'view', label: t('schedules.viewDetails'), run: onView },
@@ -29,25 +32,70 @@ export default function ScheduleActionsSelect({
     ...(onDelete ? [{ value: 'delete', label: t('common.delete'), run: onDelete }] : []),
   ]
 
-  const handleChange = (event: ChangeEvent<HTMLSelectElement>) => {
-    const action = actions.find((item) => item.value === event.target.value)
-    setSelectedAction('')
-    if (action) void action.run()
-  }
+  useEffect(() => {
+    if (!open) return
+    const closeOnOutsideClick = (event: MouseEvent) => {
+      if (!containerRef.current?.contains(event.target as Node)) setOpen(false)
+    }
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', closeOnOutsideClick)
+    document.addEventListener('keydown', closeOnEscape)
+    const closeOnScroll = () => setOpen(false)
+    window.addEventListener('scroll', closeOnScroll, true)
+    window.addEventListener('resize', closeOnScroll)
+    return () => {
+      document.removeEventListener('mousedown', closeOnOutsideClick)
+      document.removeEventListener('keydown', closeOnEscape)
+      window.removeEventListener('scroll', closeOnScroll, true)
+      window.removeEventListener('resize', closeOnScroll)
+    }
+  }, [open])
 
   return (
-    <select
-      className="row-actions-select"
-      value={selectedAction}
-      onChange={handleChange}
-      aria-label={t('common.actions')}
-    >
-      <option value="">{t('common.actions')}</option>
-      {actions.map((action) => (
-        <option key={action.value} value={action.value}>
-          {action.label}
-        </option>
-      ))}
-    </select>
+    <div className="row-actions-menu-wrap" ref={containerRef}>
+      <button
+        type="button"
+        className={`row-actions-trigger ${open ? 'is-open' : ''}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        ref={triggerRef}
+        onClick={() => {
+          if (!open) {
+            const rect = triggerRef.current?.getBoundingClientRect()
+            if (rect) {
+              const width = Math.max(160, rect.width)
+              setMenuPosition({
+                top: Math.min(rect.bottom + 5, window.innerHeight - 220),
+                left: Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8)),
+                width,
+              })
+            }
+          }
+          setOpen((current) => !current)
+        }}
+      >
+        <span>{t('common.actions')}</span>
+        <span className="row-actions-chevron" aria-hidden="true">⌄</span>
+      </button>
+      {open && (
+        <div className="row-actions-menu" role="menu" style={menuPosition ?? undefined}>
+          {actions.map((action) => (
+            <button
+              key={action.value}
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false)
+                void action.run()
+              }}
+            >
+              {action.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }
