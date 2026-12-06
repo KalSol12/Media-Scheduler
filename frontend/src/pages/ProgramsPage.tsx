@@ -18,6 +18,8 @@ export default function ProgramsPage() {
   return (
     <CrudPage
       title={t('nav.programs')}
+      formIntro={t('crud.programFormIntro')}
+      iconActions
       fields={fields}
       load={getPrograms}
       create={createProgram}
