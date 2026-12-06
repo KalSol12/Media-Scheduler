@@ -75,7 +75,8 @@ export default function DaySchedulePage() {
   const [editing, setEditing] = useState<DailyScheduleEntryDto | null>(null)
   const [viewing, setViewing] = useState<DailyScheduleEntryDto | null>(null)
   const [statusFilter, setStatusFilter] = useState<number | null>(null)
-  const [mineOnly, setMineOnly] = useState(false)
+  const [commentTarget, setCommentTarget] = useState<{ id: number; action: 'submit' | 'withdraw' } | null>(null)
+  const [comment, setComment] = useState('')
 
   const refresh = useCallback(async () => {
     if (!day) return
@@ -112,24 +113,27 @@ export default function DaySchedulePage() {
   }
 
   const handleSubmitForApproval = async (id: number) => {
-    const comment = window.prompt(t('schedules.submitCommentPrompt'))
-    if (comment === null) return
-    try {
-      await submitSchedule(id, comment)
-      await refresh()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Submit failed')
-    }
+    setComment('')
+    setCommentTarget({ id, action: 'submit' })
   }
 
   const handleWithdraw = async (id: number) => {
-    const comment = window.prompt(t('schedules.withdrawCommentPrompt'))
-    if (comment === null) return
+    setComment('')
+    setCommentTarget({ id, action: 'withdraw' })
+  }
+
+  const handleCommentSubmit = async () => {
+    if (!commentTarget) return
     try {
-      await withdrawSchedule(id, comment)
+      if (commentTarget.action === 'submit') {
+        await submitSchedule(commentTarget.id, comment)
+      } else {
+        await withdrawSchedule(commentTarget.id, comment)
+      }
+      setCommentTarget(null)
       await refresh()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Withdraw failed')
+      setError(err instanceof Error ? err.message : 'Request failed')
     }
   }
 
@@ -150,9 +154,7 @@ export default function DaySchedulePage() {
   const isClosed = container?.isClosed ?? false
 
   const daySchedules = dayEntries.filter(
-    (s) =>
-      (statusFilter === null || s.status === statusFilter) &&
-      (!mineOnly || s.ownerUserId === user?.id),
+    (s) => statusFilter === null || s.status === statusFilter,
   )
 
   // Summary: total entries + count per status
@@ -242,7 +244,7 @@ export default function DaySchedulePage() {
           )}
         </div>
         <div className="page-heading-actions">
-          {!isClosed && !isViewOnly && (
+          {!showForm && !isClosed && !isViewOnly && (
             <button
               onClick={() => {
                 setEditing(null)
@@ -250,14 +252,14 @@ export default function DaySchedulePage() {
               }}
               className="app-button app-button--primary"
             >
-              {t('schedules.addMySchedule')}
+              {t('schedules.addSchedule')}
             </button>
           )}
         </div>
       </div>
 
       {/* Day summary: total entries + per-status counts */}
-      {!loading && daySchedules.length > 0 && (
+      {!loading && (
         <div className="day-summary">
           <span className="font-medium text-slate-700">
             {t('daySchedule.totalEntries', { count: daySchedules.length })}
@@ -274,32 +276,21 @@ export default function DaySchedulePage() {
               </span>
             )
           })}
+          <div className="day-summary-filter">
+            <FilterDropdown
+              label={t('schedules.status')}
+              icon={<StatusFilterIcon />}
+              value={statusFilter === null ? '' : String(statusFilter)}
+              options={Object.keys(statusKey).map((v) => ({
+                value: v,
+                label: t(statusKey[Number(v)]),
+              }))}
+              allLabel={t('calendar.allStatuses')}
+              onChange={(next) => setStatusFilter(next === '' ? null : Number(next))}
+            />
+          </div>
         </div>
       )}
-
-      <div className="filter-toolbar schedule-filters">
-        <FilterDropdown
-          label={t('schedules.status')}
-          icon={<StatusFilterIcon />}
-          value={statusFilter === null ? '' : String(statusFilter)}
-          options={Object.keys(statusKey).map((v) => ({
-            value: v,
-            label: t(statusKey[Number(v)]),
-          }))}
-          allLabel={t('calendar.allStatuses')}
-          onChange={(next) =>
-            setStatusFilter(next === '' ? null : Number(next))
-          }
-        />
-        <label className="filter-checkbox">
-          <input
-            type="checkbox"
-            checked={mineOnly}
-            onChange={(e) => setMineOnly(e.target.checked)}
-          />
-          {t('schedules.mySchedulesOnly')}
-        </label>
-      </div>
 
       {error && <div role="alert" className="app-alert app-alert--error">{error}</div>}
 
@@ -314,6 +305,28 @@ export default function DaySchedulePage() {
           }}
           onCancel={closeForm}
         />
+      )}
+
+      {commentTarget && (
+        <div className="comment-dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setCommentTarget(null) }}>
+          <form className="comment-dialog surface-card" role="dialog" aria-modal="true" aria-labelledby="schedule-comment-title" onSubmit={(event) => { event.preventDefault(); void handleCommentSubmit() }}>
+            <div className="comment-dialog-header">
+              <div>
+                <p className="page-eyebrow">{t('common.appName')}</p>
+                <h2 id="schedule-comment-title">{commentTarget.action === 'submit' ? t('schedules.submit') : t('schedules.withdraw')}</h2>
+              </div>
+              <button type="button" className="schedule-form-close" aria-label={t('common.close')} onClick={() => setCommentTarget(null)}>×</button>
+            </div>
+            <div className="comment-dialog-body">
+              <p>{t(commentTarget.action === 'submit' ? 'schedules.submitCommentPrompt' : 'schedules.withdrawCommentPrompt')}</p>
+              <textarea value={comment} onChange={(event) => setComment(event.target.value)} rows={4} autoFocus placeholder={t('schedules.commentPlaceholder')} />
+            </div>
+            <div className="comment-dialog-actions">
+              <button type="button" className="app-button app-button--secondary" onClick={() => setCommentTarget(null)}>{t('common.cancel')}</button>
+              <button type="submit" className="app-button app-button--primary">{t(commentTarget.action === 'submit' ? 'schedules.submit' : 'schedules.withdraw')}</button>
+            </div>
+          </form>
+        </div>
       )}
 
       <div className="mobile-card-list">
