@@ -42,6 +42,8 @@
   },
   "crud": {
     "addNew": "Add New",
+    "locationFormIntro": "Add a location and an optional description for schedule assignments.",
+    "programFormIntro": "Add a program and include its type and description to keep schedules organized.",
     "noRecords": "No records found.",
     "recordsCount": "{{count}} records in this workspace.",
     "confirmDelete": "Delete this record?",
@@ -87,7 +89,17 @@
   },
   "schedules": {
     "newSchedule": "New Schedule",
+    "formDescription": "Set the program, time, and people for this broadcast.",
+    "detailsSection": "Schedule details",
+    "timingSection": "Date and time",
+    "personnelSection": "Assigned personnel",
+    "requiredNote": "Required",
+    "optionalNote": "Optional",
+    "ecTimeNote": "All times use Ethiopian time (EC).",
+    "selectRequired": "Select a program and location to continue.",
+    "reviewBeforeCreate": "Review your details before creating the schedule.",
     "addMySchedule": "Add My Schedule",
+    "addSchedule": "Add Schedule",
     "editSchedule": "Edit Schedule",
     "mySchedulesOnly": "My schedules only",
     "filterByDate": "Filter by date",
@@ -141,7 +153,8 @@
     "confirmDelete": "Delete this schedule?",
     "confirmWithdraw": "Withdraw this schedule?",
     "submitCommentPrompt": "Optional note for the approver (leave empty for none):",
-    "withdrawCommentPrompt": "Optional reason for withdrawal (leave empty for none):"
+    "withdrawCommentPrompt": "Optional reason for withdrawal (leave empty for none):",
+    "commentPlaceholder": "Write a note…"
   },
   "calendar": {
     "era": "EC",
