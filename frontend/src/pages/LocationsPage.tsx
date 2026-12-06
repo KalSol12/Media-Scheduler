@@ -17,6 +17,8 @@ export default function LocationsPage() {
   return (
     <CrudPage
       title={t('nav.locations')}
+      formIntro={t('crud.locationFormIntro')}
+      iconActions
       fields={fields}
       load={getLocations}
       create={createLocation}
