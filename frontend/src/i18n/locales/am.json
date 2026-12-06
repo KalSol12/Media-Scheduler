@@ -42,6 +42,8 @@
   },
   "crud": {
     "addNew": "አዲስ ጨምር",
+    "locationFormIntro": "ለመርሐግብር ምደባዎች ቦታ እና አማራጭ መግለጫ ያክሉ።",
+    "programFormIntro": "መርሐግብሮችን ለማደራጀት ፕሮግራም፣ አይነት እና መግለጫ ያክሉ።",
     "noRecords": "ምንም መዝገቦች አልተገኙም።",
     "recordsCount": "{{count}} መዝገቦች በዚህ የሥራ ቦታ።",
     "confirmDelete": "ይህን መዝገብ ይሰርዙ?",
@@ -87,7 +89,17 @@
   },
   "schedules": {
     "newSchedule": "አዲስ መርሐግብር",
+    "formDescription": "የፕሮግራሙን ይዘት፣ ሰዓት እና ተሳታፊዎች ያዘጋጁ።",
+    "detailsSection": "የመርሐግብር ዝርዝሮች",
+    "timingSection": "ቀን እና ሰዓት",
+    "personnelSection": "የተመደቡ ሰራተኞች",
+    "requiredNote": "ግዴታ",
+    "optionalNote": "አማራጭ",
+    "ecTimeNote": "ሁሉም ሰዓቶች በኢትዮጵያ ሰዓት (ኢ.ሰ) ናቸው።",
+    "selectRequired": "ለመቀጠል ፕሮግራም እና ቦታ ይምረጡ።",
+    "reviewBeforeCreate": "መርሐግብሩን ከመፍጠርዎ በፊት ዝርዝሮቹን ይከልሱ።",
     "addMySchedule": "የእኔን መርሐግብር ጨምር",
+    "addSchedule": "መርሐግብር ጨምር",
     "editSchedule": "መርሐግብር አርትዕ",
     "mySchedulesOnly": "የእኔ መርሐግብሮች ብቻ",
     "filterByDate": "በቀን አጣራ",
@@ -142,7 +154,8 @@
     "confirmDelete": "ይህን መርሐግብር ይሰርዛል?",
     "confirmWithdraw": "ይህን መርሐግብር ይመልሳል?",
     "submitCommentPrompt": "ለማጽደቂያ አማካሪ አማራጭ ማስታወሻ (ለማንም ባዶ ይተው):",
-    "withdrawCommentPrompt": "ለመመለስ አማካሪ ምክንያት (ለማንም ባዶ ይተው):"
+    "withdrawCommentPrompt": "ለመመለስ አማካሪ ምክንያት (ለማንም ባዶ ይተው):",
+    "commentPlaceholder": "ማስታወሻ ይጻፉ…"
   },
   "calendar": {
     "era": "ዓም",
