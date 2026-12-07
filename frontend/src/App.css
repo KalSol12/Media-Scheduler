@@ -1916,6 +1916,8 @@
   color: #4b3f8f;
   background: #f0edfb;
 }
+.user-work-role-summary { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.user-work-role-count { display: inline-flex; min-width: 24px; height: 22px; align-items: center; justify-content: center; padding: 0 6px; color: #56647a; background: #eef1f6; border-radius: 999px; font-size: 10px; font-weight: 700; }
 
 .user-password-banner {
   display: flex;
