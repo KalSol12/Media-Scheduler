@@ -17,6 +17,7 @@ import {
   type UpdateUserPayload,
 } from '../api/client'
 import Modal from '../components/Modal'
+import DeleteConfirmationCard from '../components/DeleteConfirmationCard'
 import { PersonnelRole, type Employee } from '../api/types'
 
 const WORK_ROLES = [
@@ -249,10 +250,7 @@ export default function UsersPage() {
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState<AppUser | null>(null)
   const [viewing, setViewing] = useState<AppUser | null>(null)
-  const [pendingDelete, setPendingDelete] = useState<{
-    user: AppUser
-    username: string | null
-  } | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<AppUser | null>(null)
   const [form, setForm] = useState<UserForm>(emptyForm())
   const [saving, setSaving] = useState(false)
   const [checkingDelete, setCheckingDelete] = useState(false)
@@ -364,12 +362,9 @@ export default function UsersPage() {
           window.alert(t('users.employeeLinkedToMultipleAccounts'))
           return
         }
-        setPendingDelete({
-          user,
-          username: check.username ?? user.email,
-        })
+        setPendingDelete(user)
       } else {
-        setPendingDelete({ user, username: user.email })
+        setPendingDelete(user)
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Delete check failed')
@@ -383,7 +378,7 @@ export default function UsersPage() {
     setSaving(true)
     setError(null)
     try {
-      await deleteUser(pendingDelete.user.id)
+      await deleteUser(pendingDelete.id)
       setPendingDelete(null)
       await refresh()
     } catch (err) {
@@ -965,52 +960,28 @@ export default function UsersPage() {
             if (!saving) setPendingDelete(null)
           }}
         >
-          <div className="user-details-card user-removal-card">
-            <div className="user-removal-illustration" aria-hidden="true">
-              <span>
-                <svg viewBox="0 0 24 24" fill="none">
-                  <path d="M4.5 7h15M9 7V4.8h6V7m2.8 0-.8 13H7L6.2 7m3.3 3v6m5-6v6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </span>
-            </div>
-            <section className="user-removal-copy" aria-live="polite">
-              <h3>{t('common.delete')}</h3>
-              <p>
-                {pendingDelete.user.employeeId !== null
-                  ? t('users.employeeDeleteConfirm', {
-                      name: pendingDelete.user.fullName,
-                      username:
-                        pendingDelete.username ??
-                        t('users.noLinkedLoginAccount'),
+          <DeleteConfirmationCard
+            title={t('common.delete')}
+            description={
+              <>
+                <p>
+                  {pendingDelete.employeeId !== null
+                  ? t('users.shortEmployeeDeleteConfirm', {
+                      name: pendingDelete.fullName,
                     })
-                  : t('users.deleteAccountConfirm', {
-                      name: pendingDelete.user.fullName,
-                      username:
-                        pendingDelete.username ??
-                        t('users.noLinkedLoginAccount'),
+                  : t('users.shortAccountDeleteConfirm', {
+                      name: pendingDelete.fullName,
                     })}
-              </p>
-              <p>{t('users.permanentDeleteWarning')}</p>
-            </section>
-            <div className="user-removal-actions">
-              <button
-                type="button"
-                className="app-button app-button--secondary"
-                disabled={saving}
-                onClick={() => setPendingDelete(null)}
-              >
-                {t('common.cancel')}
-              </button>
-              <button
-                type="button"
-                className="app-button app-button--danger user-removal-confirm"
-                disabled={saving}
-                onClick={() => void confirmDelete()}
-              >
-                {saving ? t('common.saving') : t('common.delete')}
-              </button>
-            </div>
-          </div>
+                </p>
+              </>
+            }
+            cancelLabel={t('common.cancel')}
+            confirmLabel={t('common.delete')}
+            busyLabel={t('common.saving')}
+            busy={saving}
+            onCancel={() => setPendingDelete(null)}
+            onConfirm={() => void confirmDelete()}
+          />
         </Modal>
       )}
 
