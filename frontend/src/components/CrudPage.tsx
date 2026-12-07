@@ -8,6 +8,7 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import Modal from './Modal'
+import DeleteConfirmationCard from './DeleteConfirmationCard'
 
 export interface FieldConfig {
   key: string
@@ -714,21 +715,16 @@ export default function CrudPage<T extends { id: number }>({
 
       {pendingDelete && (
         <Modal title={t('common.delete')} closeLabel={t('common.close')} size="details" onClose={() => setPendingDelete(null)}>
-          <div className="user-details-card user-removal-card">
-            <div className="user-removal-illustration" aria-hidden="true">
-              <span><svg viewBox="0 0 24 24" fill="none"><path d="M4.5 7h15M9 7V4.8h6V7m2.8 0-.8 13H7L6.2 7m3.3 3v6m5-6v6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
-            </div>
-            <section className="user-removal-copy" aria-live="polite">
-              <h3>{t('common.delete')}</h3>
-              {deleteConfirmation
-                ? deleteConfirmation(pendingDelete)
-                : <p>{t('crud.confirmDelete')}</p>}
-            </section>
-            <div className="user-removal-actions">
-              <button type="button" className="app-button app-button--secondary" onClick={() => setPendingDelete(null)}>{t('common.cancel')}</button>
-              <button type="button" className="app-button app-button--danger user-removal-confirm" onClick={() => void handleDelete()}>{t('common.delete')}</button>
-            </div>
-          </div>
+          <DeleteConfirmationCard
+            title={t('common.delete')}
+            description={deleteConfirmation
+              ? deleteConfirmation(pendingDelete)
+              : <p>{t('crud.confirmDelete')}</p>}
+            cancelLabel={t('common.cancel')}
+            confirmLabel={t('common.delete')}
+            onCancel={() => setPendingDelete(null)}
+            onConfirm={() => void handleDelete()}
+          />
         </Modal>
       )}
     </div>
