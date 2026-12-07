@@ -45,7 +45,7 @@ export interface EcDate {
 export interface EcTime {
   hour: number // 1-12 (Ethiopian clock)
   minute: number // 0-59
-  period: 'AM' | 'PM'
+  period: EcTimePeriod
 }
 
 export type EcTimePeriod = 'morning' | 'afternoon' | 'evening' | 'night'
@@ -169,34 +169,47 @@ export function ethiopianClock(
 export function parseEcClock(text: string): EcTime | null {
   const m = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(text.trim())
   if (!m) return null
+  const hour = Number(m[1])
+  const firstHalf = m[3].toUpperCase() === 'AM'
+  const firstClockCycle = hour === 12 || hour <= 5
   return {
-    hour: Number(m[1]),
+    hour,
     minute: Number(m[2]),
-    period: m[3].toUpperCase() as 'AM' | 'PM',
+    period: firstHalf
+      ? firstClockCycle
+        ? 'morning'
+        : 'afternoon'
+      : firstClockCycle
+        ? 'evening'
+        : 'night',
   }
 }
 
 /** Local Date -> Ethiopian clock time-of-day. */
 export function localToEcTime(date: Date): EcTime {
-  const hoursSince = (date.getHours() - 6 + 24) % 24
-  const eh = hoursSince % 12
+  const eh = (date.getHours() + 6) % 12
   return {
     hour: eh === 0 ? 12 : eh,
     minute: date.getMinutes(),
-    period: hoursSince < 12 ? 'AM' : 'PM',
+    period: ecTimePeriod(date),
   }
 }
 
 /**
- * Combine an Ethiopian clock time with an EC calendar date into a local Date.
- * hoursSinceEthioMidnight: AM 12->0, 1-11->1-11; PM 12->12, 1-11->13-23.
- * localHour = (hoursSince + 6) % 24 (inverse of the display conversion).
+ * Combine an Ethiopian clock time with an EC calendar date into a local Date,
+ * using the matching Western EAT period for each Ethiopian clock range.
  */
 export function ecToLocalDateTime(ecDate: EcDate, ecTime: EcTime): Date {
   const base = fromEthiopic(ecDate)
   const h = ecTime.hour === 12 ? 0 : ecTime.hour
-  const hoursSince = ecTime.period === 'AM' ? h : h + 12
-  const localHour = (hoursSince + 6) % 24
+  const localHour =
+    ecTime.period === 'morning'
+      ? h + 6
+      : ecTime.period === 'afternoon'
+        ? h + 6
+        : ecTime.period === 'evening'
+          ? h + 18
+          : h - 6
   return new Date(
     base.getFullYear(),
     base.getMonth(),

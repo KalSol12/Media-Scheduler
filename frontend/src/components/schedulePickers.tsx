@@ -15,6 +15,8 @@ import {
   toEthiopic,
   type EcDate,
   type EcTime,
+  type EcTimePeriod,
+  type EcTimePeriodLabels,
 } from '../utils/ethiopian'
 
 export const selectCls =
@@ -739,6 +741,11 @@ function TimeWheelColumn({
   )
 }
 
+const ecHoursForPeriod = (period: EcTimePeriod) =>
+  period === 'morning' || period === 'evening'
+    ? [12, 1, 2, 3, 4, 5]
+    : [6, 7, 8, 9, 10, 11]
+
 export function EcTimePicker({
   value,
   onChange,
@@ -746,15 +753,22 @@ export function EcTimePicker({
   value: EcTime
   onChange: (t: EcTime) => void
 }) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState(value)
   const pickerRef = useRef<HTMLDivElement>(null)
-  const amharic = i18n.language.startsWith('am')
-
-  const periodLabels = amharic
-    ? { AM: 'ጠዋት', PM: 'ማታ' }
-    : { AM: 'AM', PM: 'PM' }
+  const periods: EcTimePeriod[] = ['morning', 'afternoon', 'evening', 'night']
+  const periodLabels: EcTimePeriodLabels = {
+    morning: t('timePeriods.morning'),
+    afternoon: t('timePeriods.afternoon'),
+    evening: t('timePeriods.evening'),
+    night: t('timePeriods.night'),
+  }
+  const hourOptions = ecHoursForPeriod(draft.period)
+  const periodOptions = periods.map((period) => ({
+    period,
+    label: periodLabels[period],
+  }))
 
   useEffect(() => {
     if (!open) setDraft(value)
@@ -797,8 +811,9 @@ export function EcTimePicker({
         <div className="ec-time-popover" role="dialog" aria-label={t('schedules.period')}>
           <div className="ec-time-popover-fields">
             <TimeWheelColumn
+              key={draft.period}
               label={t('schedules.hour')}
-              options={Array.from({ length: 12 }, (_, index) => String(index + 1).padStart(2, '0'))}
+              options={hourOptions.map((hour) => String(hour).padStart(2, '0'))}
               selected={String(draft.hour).padStart(2, '0')}
               onChange={(hour) => setDraft((current) => ({ ...current, hour: Number(hour) }))}
             />
@@ -810,10 +825,25 @@ export function EcTimePicker({
             />
             <TimeWheelColumn
               label={t('schedules.period')}
-              options={['AM', 'PM'].map((period) => periodLabels[period as 'AM' | 'PM'])}
+              options={periodOptions.map(({ label }) => label)}
               selected={periodLabels[draft.period]}
               loop={false}
-              onChange={(period) => setDraft((current) => ({ ...current, period: period === periodLabels.AM ? 'AM' : 'PM' }))}
+              onChange={(label) => {
+                const nextPeriod = periodOptions.find((option) => option.label === label)?.period
+                if (!nextPeriod) return
+                setDraft((current) => {
+                  const nextHourOptions = ecHoursForPeriod(nextPeriod)
+                  return {
+                    ...current,
+                    period: nextPeriod,
+                    hour: nextHourOptions.includes(current.hour)
+                      ? current.hour
+                      : nextPeriod === 'morning' || nextPeriod === 'evening'
+                        ? 12
+                        : 6,
+                  }
+                })
+              }}
             />
           </div>
           <div className="ec-time-popover-actions">
