@@ -7,12 +7,14 @@ import {
   type ReactNode,
 } from 'react'
 import { useTranslation } from 'react-i18next'
+import Modal from './Modal'
 
 export interface FieldConfig {
   key: string
   label: string
   type: 'text' | 'number' | 'checkbox' | 'select' | 'multiselect' | 'radio'
   required?: boolean
+  placeholder?: string
   options?: { value: string | number; label: string }[]
   showInTable?: boolean
 }
@@ -31,6 +33,7 @@ interface ColumnConfig<T> {
 interface CrudPageProps<T extends { id: number }> {
   title: string
   formIntro?: string
+  floatingForm?: boolean
   iconActions?: boolean
   fields: FieldConfig[]
   columns?: ColumnConfig<T>[]
@@ -53,6 +56,7 @@ const emptyForm = (fields: FieldConfig[]): FormValues =>
 export default function CrudPage<T extends { id: number }>({
   title,
   formIntro,
+  floatingForm = false,
   iconActions = false,
   fields,
   columns,
@@ -66,6 +70,7 @@ export default function CrudPage<T extends { id: number }>({
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [editing, setEditing] = useState<T | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<T | null>(null)
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState<FormValues>(emptyForm(fields))
   const [saving, setSaving] = useState(false)
@@ -182,10 +187,11 @@ export default function CrudPage<T extends { id: number }>({
     }
   }
 
-  const handleDelete = async (id: number) => {
-    if (!window.confirm(t('crud.confirmDelete'))) return
+  const handleDelete = async () => {
+    if (!pendingDelete) return
     try {
-      await remove(id)
+      await remove(pendingDelete.id)
+      setPendingDelete(null)
       await refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Delete failed')
@@ -424,6 +430,7 @@ export default function CrudPage<T extends { id: number }>({
           <input
             type={f.type === 'number' ? 'number' : 'text'}
             required={f.required}
+            placeholder={f.placeholder}
             value={String(form[f.key] ?? '')}
             onChange={(e) => setForm({ ...form, [f.key]: e.target.value })}
             className="w-full border border-slate-300 rounded-lg px-2.5 py-2 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-shadow"
@@ -476,9 +483,11 @@ export default function CrudPage<T extends { id: number }>({
       )}
 
       {showForm && (
+        floatingForm ? (
+          <Modal title={editing ? `${t('common.edit')} ${title}` : `${t('crud.addNew')} ${title}`} closeLabel={t('common.close')} size="form" onClose={() => { setShowForm(false); setEditing(null); setOpenField(null) }}>
         <form
           onSubmit={handleSubmit}
-          className={`crud-form surface-card ${formIntro ? 'crud-form--management-card' : ''}`}
+          className={`crud-form surface-card ${formIntro ? 'crud-form--management-card crud-form--account-card' : ''}`}
           data-field-count={formIntro ? fields.length : undefined}
         >
           {formIntro && (
@@ -486,7 +495,7 @@ export default function CrudPage<T extends { id: number }>({
               <span className="crud-form-card-mark" aria-hidden="true">+</span>
               <div>
                 <p className="page-eyebrow">{t('nav.management')}</p>
-                <h2>{t('crud.addNew')} {title}</h2>
+                <h2>{editing ? `${t('common.edit')} ${title}` : `${t('crud.addNew')} ${title}`}</h2>
                 <p>{formIntro}</p>
               </div>
             </div>
@@ -513,6 +522,21 @@ export default function CrudPage<T extends { id: number }>({
             </button>
           </div>
         </form>
+          </Modal>
+        ) : (
+          <form
+            onSubmit={handleSubmit}
+            className={`crud-form surface-card ${formIntro ? 'crud-form--management-card crud-form--account-card' : ''}`}
+            data-field-count={formIntro ? fields.length : undefined}
+          >
+            {formIntro && <div className="crud-form-card-heading"><span className="crud-form-card-mark" aria-hidden="true">+</span><div><p className="page-eyebrow">{t('nav.management')}</p><h2>{editing ? `${t('common.edit')} ${title}` : `${t('crud.addNew')} ${title}`}</h2><p>{formIntro}</p></div></div>}
+            {fields.map(renderFormField)}
+            <div className="crud-form-card-actions sm:col-span-2 lg:col-span-3 flex gap-2">
+              <button type="submit" disabled={saving} className="app-button app-button--primary">{saving ? t('common.saving') : editing ? t('common.update') : t('common.create')}</button>
+              <button type="button" onClick={() => { setShowForm(false); setEditing(null); setOpenField(null) }} className="app-button app-button--secondary">{t('common.cancel')}</button>
+            </div>
+          </form>
+        )
       )}
 
       <div className="mobile-card-list">
@@ -552,7 +576,7 @@ export default function CrudPage<T extends { id: number }>({
                 )}
                 <button
                   type="button"
-                  onClick={() => handleDelete(row.id)}
+                  onClick={() => setPendingDelete(row)}
                   className={iconActions ? 'crud-icon-action is-danger' : 'app-button app-button--danger app-button--small'}
                   aria-label={t('common.delete')}
                   title={t('common.delete')}
@@ -649,7 +673,7 @@ export default function CrudPage<T extends { id: number }>({
                       )}
                       <button
                         type="button"
-                        onClick={() => handleDelete(row.id)}
+                        onClick={() => setPendingDelete(row)}
                         className={iconActions ? 'table-action table-action--icon table-action--danger' : 'table-action table-action--danger'}
                         aria-label={t('common.delete')}
                         title={t('common.delete')}
@@ -666,6 +690,24 @@ export default function CrudPage<T extends { id: number }>({
           </tbody>
         </table>
       </div>
+
+      {pendingDelete && (
+        <Modal title={t('common.delete')} closeLabel={t('common.close')} size="details" onClose={() => setPendingDelete(null)}>
+          <div className="user-details-card user-removal-card">
+            <div className="user-removal-illustration" aria-hidden="true">
+              <span><svg viewBox="0 0 24 24" fill="none"><path d="M4.5 7h15M9 7V4.8h6V7m2.8 0-.8 13H7L6.2 7m3.3 3v6m5-6v6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
+            </div>
+            <section className="user-removal-copy" aria-live="polite">
+              <h3>{t('common.delete')}</h3>
+              <p>{t('crud.confirmDelete')}</p>
+            </section>
+            <div className="user-removal-actions">
+              <button type="button" className="app-button app-button--secondary" onClick={() => setPendingDelete(null)}>{t('common.cancel')}</button>
+              <button type="button" className="app-button app-button--danger user-removal-confirm" onClick={() => void handleDelete()}>{t('common.delete')}</button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </div>
   )
 }
