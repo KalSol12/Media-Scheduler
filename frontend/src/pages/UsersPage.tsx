@@ -62,11 +62,13 @@ function UserActionsMenu({
   onView,
   onEdit,
   onDelete,
+  onRemoveFromList,
   disabled,
 }: {
   onView: () => void
   onEdit: () => void
   onDelete: () => void
+  onRemoveFromList: () => void
   disabled: boolean
 }) {
   const { t } = useTranslation()
@@ -113,6 +115,7 @@ function UserActionsMenu({
   const actions = [
     { label: t('users.viewDetails'), run: onView },
     { label: t('common.edit'), run: onEdit },
+    { label: t('users.removeFromListTitle'), run: onRemoveFromList },
     { label: t('common.delete'), run: onDelete, danger: true },
   ]
   return (
@@ -864,7 +867,13 @@ export default function UsersPage() {
                   </td>
                   <td className="px-4 py-2">
                     <div className="user-table-actions">
-                      <UserActionsMenu onView={() => setViewing(u)} onEdit={() => startEdit(u)} onDelete={() => setPendingRemoval(u)} disabled={saving} />
+                      <UserActionsMenu
+                        onView={() => setViewing(u)}
+                        onEdit={() => startEdit(u)}
+                        onDelete={() => void handleDelete(u)}
+                        onRemoveFromList={() => setPendingRemoval(u)}
+                        disabled={saving}
+                      />
                     </div>
                   </td>
                 </tr>

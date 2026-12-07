@@ -297,7 +297,7 @@
     "accountInactiveHint": "This account cannot sign in.",
     "accountActiveShort": "Active",
     "accountInactiveShort": "Inactive",
-    "removeFromListTitle": "Remove account",
+    "removeFromListTitle": "Remove from list",
     "removeFromListConfirm": "Remove {{name}} from this table for this session? The account remains on the server and will return after reloading.",
     "profileInformation": "Profile Information",
     "profileInformationHint": "Contact and employee details for this account.",
