@@ -7,6 +7,7 @@ Accept: application/json
 ###
 
 @userId = REPLACE_WITH_USER_ID
+@employeeId = REPLACE_WITH_EMPLOYEE_ID
 
 ### Regenerate an account password (Admin)
 POST {{MediaScheduler.Api_HostAddress}}/api/users/{{userId}}/regenerate-password
@@ -18,4 +19,12 @@ Authorization: Bearer {{adminToken}}
 
 ### Deletion is rejected when the employee has any schedule assignment
 DELETE {{MediaScheduler.Api_HostAddress}}/api/users/{{userId}}
+Authorization: Bearer {{adminToken}}
+
+### Check employee deletion eligibility (Admin)
+GET {{MediaScheduler.Api_HostAddress}}/api/employees/{{employeeId}}/deletion-check
+Authorization: Bearer {{adminToken}}
+
+### Permanently delete an eligible employee and linked account (Admin)
+DELETE {{MediaScheduler.Api_HostAddress}}/api/employees/{{employeeId}}
 Authorization: Bearer {{adminToken}}

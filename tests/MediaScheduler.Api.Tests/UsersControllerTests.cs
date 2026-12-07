@@ -179,5 +179,10 @@ public class UsersControllerTests
         var preservedSchedule = await context.DailyScheduleEntries.FindAsync(schedule.Id);
         Assert.NotNull(preservedSchedule);
         Assert.Null(preservedSchedule.OwnerUserId);
+        var audit = Assert.Single(await context.AuditLogs.ToListAsync());
+        Assert.Equal("Employee", audit.EntityType);
+        Assert.Equal(employee.Id, audit.EntityId);
+        Assert.Equal("Deleted", audit.Action);
+        Assert.Contains(user.UserName!, audit.Details);
     }
 }

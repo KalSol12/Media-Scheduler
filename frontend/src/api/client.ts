@@ -89,6 +89,15 @@ export const createEmployee = (data: object) =>
   post<Employee>('/employees', data)
 export const updateEmployee = (id: number, data: object) =>
   put<void>(`/employees/${id}`, data)
+export interface EmployeeDeletionCheck {
+  employeeId: number
+  employeeName: string
+  username: string | null
+  linkedAccountCount: number
+  hasScheduleAssignments: boolean
+}
+export const getEmployeeDeletionCheck = (id: number) =>
+  get<EmployeeDeletionCheck>(`/employees/${id}/deletion-check`)
 export const deleteEmployee = (id: number) => del<void>(`/employees/${id}`)
 
 // EmployeeRoleAssignments

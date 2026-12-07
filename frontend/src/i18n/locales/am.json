@@ -323,6 +323,11 @@
     "editUser": "{{name}}ን አርትዕ",
     "deleteUser": "{{name}}ን ሰርዝ",
     "deleteUserConfirm": "የ{{name}}ን መለያ፣ የተገናኘውን ሰራተኛ እና የስራ ሚና መዝገቦችን በቋሚነት ይሰርዙ? ይህ እርምጃ መመለስ አይቻልም። ይህ ተጠቃሚ የፈጠራቸው መርሐግብሮች ይቀመጣሉ፣ ግን ባለቤታቸው ይወገዳል።",
+    "employeeDeleteConfirm": "ሰራተኛውን “{{name}}” (የመግቢያ ስም፦ {{username}}) እና ሁሉንም የተገናኙ የሥራ ሚናዎች በቋሚነት ይሰርዙ?",
+    "permanentDeleteWarning": "ይህ ስረዛ ቋሚ ነው እና መመለስ አይቻልም።",
+    "noLinkedLoginAccount": "የተገናኘ የመግቢያ መለያ የለም",
+    "employeeDeleteBlocked": "ይህ ሰራተኛ በቀድሞ ወይም አሁን ባሉ መርሐግብሮች ላይ ስለተመደበ መሰረዝ አይቻልም።",
+    "employeeLinkedToMultipleAccounts": "ይህ ሰራተኛ ከብዙ የመግቢያ መለያዎች ጋር ተገናኝቷል። ከመሰረዝ በፊት የተደጋጋሚ ግንኙነቶቹን ያስተካክሉ።",
     "deleteBlocked": "ይህ ሰራተኛ በመርሐግብር ላይ ተመድቧል፤ መለያውን መሰረዝ አይቻልም።",
     "copyPassword": "ቅዳ",
     "copied": "ተቀድቷል!"

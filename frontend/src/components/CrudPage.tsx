@@ -41,6 +41,8 @@ interface CrudPageProps<T extends { id: number }> {
   create: (data: Record<string, unknown>) => Promise<unknown>
   update?: (id: number, data: Record<string, unknown>) => Promise<unknown>
   remove: (id: number) => Promise<unknown>
+  beforeDelete?: (row: T) => Promise<boolean>
+  deleteConfirmation?: (row: T) => ReactNode
 }
 
 type FormValues = Record<string, string | boolean | string[]>
@@ -64,6 +66,8 @@ export default function CrudPage<T extends { id: number }>({
   create,
   update,
   remove,
+  beforeDelete,
+  deleteConfirmation,
 }: CrudPageProps<T>) {
   const { t } = useTranslation()
   const [rows, setRows] = useState<T[]>([])
@@ -74,6 +78,7 @@ export default function CrudPage<T extends { id: number }>({
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState<FormValues>(emptyForm(fields))
   const [saving, setSaving] = useState(false)
+  const [checkingDelete, setCheckingDelete] = useState(false)
   const [openField, setOpenField] = useState<string | null>(null)
   const [pendingToggles, setPendingToggles] = useState<Record<number, boolean>>({})
   const dropdownRefs = useRef<Record<string, HTMLDivElement | null>>({})
@@ -189,12 +194,27 @@ export default function CrudPage<T extends { id: number }>({
 
   const handleDelete = async () => {
     if (!pendingDelete) return
+    setError(null)
     try {
       await remove(pendingDelete.id)
       setPendingDelete(null)
       await refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Delete failed')
+    }
+  }
+
+  const requestDelete = async (row: T) => {
+    if (checkingDelete) return
+    setError(null)
+    setCheckingDelete(true)
+    try {
+      if (beforeDelete && !(await beforeDelete(row))) return
+      setPendingDelete(row)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Delete check failed')
+    } finally {
+      setCheckingDelete(false)
     }
   }
 
@@ -673,7 +693,8 @@ export default function CrudPage<T extends { id: number }>({
                       )}
                       <button
                         type="button"
-                        onClick={() => setPendingDelete(row)}
+                        onClick={() => void requestDelete(row)}
+                        disabled={checkingDelete}
                         className={iconActions ? 'table-action table-action--icon table-action--danger' : 'table-action table-action--danger'}
                         aria-label={t('common.delete')}
                         title={t('common.delete')}
@@ -699,7 +720,9 @@ export default function CrudPage<T extends { id: number }>({
             </div>
             <section className="user-removal-copy" aria-live="polite">
               <h3>{t('common.delete')}</h3>
-              <p>{t('crud.confirmDelete')}</p>
+              {deleteConfirmation
+                ? deleteConfirmation(pendingDelete)
+                : <p>{t('crud.confirmDelete')}</p>}
             </section>
             <div className="user-removal-actions">
               <button type="button" className="app-button app-button--secondary" onClick={() => setPendingDelete(null)}>{t('common.cancel')}</button>

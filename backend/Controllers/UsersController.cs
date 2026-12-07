@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -328,7 +329,8 @@ public class UsersController : ControllerBase
         if (user == null) return NotFound();
 
         await using var transaction =
-            await _context.Database.BeginTransactionAsync(cancellationToken);
+            await _context.Database.BeginTransactionAsync(
+                IsolationLevel.Serializable, cancellationToken);
 
         if (user.EmployeeId is int employeeId)
         {
@@ -380,6 +382,15 @@ public class UsersController : ControllerBase
                 .ToListAsync(cancellationToken);
             _context.EmployeeRoleAssignments.RemoveRange(assignments);
             _context.Employees.Remove(employee);
+            _context.AuditLogs.Add(new AuditLog
+            {
+                EntityType = "Employee",
+                EntityId = employee.Id,
+                Action = "Deleted",
+                PerformedBy = User?.Identity?.Name ?? "System",
+                Details = $"EmployeeCode={employee.EmployeeCode}; FullName={employee.FullName}; UserName={user.UserName}",
+                PerformedAt = DateTime.UtcNow
+            });
             await _context.SaveChangesAsync(cancellationToken);
         }
 

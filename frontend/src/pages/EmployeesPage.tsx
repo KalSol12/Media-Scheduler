@@ -5,10 +5,12 @@ import {
   createEmployee,
   createRoleAssignment,
   deleteEmployee,
+  getEmployeeDeletionCheck,
   getEmployees,
   getRoleAssignments,
   updateEmployee,
   updateRoleAssignment,
+  type EmployeeDeletionCheck,
 } from '../api/client'
 import { PersonnelRole, type Employee } from '../api/types'
 
@@ -20,6 +22,8 @@ interface EmployeeRow extends Employee {
 export default function EmployeesPage() {
   const { t } = useTranslation()
   const [roleCatalog, setRoleCatalog] = useState<PersonnelRole[]>([])
+  const [deletionCheck, setDeletionCheck] =
+    useState<EmployeeDeletionCheck | null>(null)
 
   const roleLabels: Record<number, string> = {
     [PersonnelRole.Reporter]: t('roles.reporter'),
@@ -128,6 +132,20 @@ export default function EmployeesPage() {
     })
   }
 
+  const checkBeforeDelete = async (row: EmployeeRow) => {
+    const check = await getEmployeeDeletionCheck(row.id)
+    setDeletionCheck(check)
+    if (check.hasScheduleAssignments) {
+      window.alert(t('users.employeeDeleteBlocked'))
+      return false
+    }
+    if (check.linkedAccountCount > 1) {
+      window.alert(t('users.employeeLinkedToMultipleAccounts'))
+      return false
+    }
+    return true
+  }
+
   return (
     <CrudPage<EmployeeRow>
       title={t('nav.employees')}
@@ -167,6 +185,21 @@ export default function EmployeesPage() {
       create={create}
       update={update}
       remove={deleteEmployee}
+      beforeDelete={checkBeforeDelete}
+      deleteConfirmation={(row) => (
+        <>
+          <p>
+            {t('users.employeeDeleteConfirm', {
+              name: row.fullName,
+              username:
+                deletionCheck?.employeeId === row.id
+                  ? deletionCheck.username ?? t('users.noLinkedLoginAccount')
+                  : t('users.noLinkedLoginAccount'),
+            })}
+          </p>
+          <p>{t('users.permanentDeleteWarning')}</p>
+        </>
+      )}
     />
   )
 }
