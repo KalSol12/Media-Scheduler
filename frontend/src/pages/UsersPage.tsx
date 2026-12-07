@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import {
   createUser,
   deleteUser,
+  getEmployeeDeletionCheck,
   getEmployeeLinkIssues,
   getUnlinkedEmployees,
   getUserRoles,
@@ -251,9 +252,14 @@ export default function UsersPage() {
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState<AppUser | null>(null)
   const [viewing, setViewing] = useState<AppUser | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<{
+    user: AppUser
+    username: string | null
+  } | null>(null)
   const [pendingRemoval, setPendingRemoval] = useState<AppUser | null>(null)
   const [form, setForm] = useState<UserForm>(emptyForm())
   const [saving, setSaving] = useState(false)
+  const [checkingDelete, setCheckingDelete] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [generatedPassword, setGeneratedPassword] = useState<{
     email: string
@@ -355,19 +361,44 @@ export default function UsersPage() {
   }
 
   const handleDelete = async (user: AppUser) => {
-    if (user.hasScheduleAssignments) {
-      window.alert(t('users.deleteBlocked'))
-      return
+    if (checkingDelete) return
+    setError(null)
+    setCheckingDelete(true)
+    try {
+      if (user.employeeId !== null) {
+        const check = await getEmployeeDeletionCheck(user.employeeId)
+        if (check.hasScheduleAssignments) {
+          window.alert(t('users.deleteBlocked'))
+          return
+        }
+        if (check.linkedAccountCount > 1) {
+          window.alert(t('users.employeeLinkedToMultipleAccounts'))
+          return
+        }
+        setPendingDelete({
+          user,
+          username: check.username ?? user.email,
+        })
+      } else {
+        setPendingDelete({ user, username: user.email })
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Delete check failed')
+    } finally {
+      setCheckingDelete(false)
     }
-    if (!window.confirm(t('users.deleteUserConfirm', { name: user.fullName })))
-      return
+  }
 
+  const confirmDelete = async () => {
+    if (!pendingDelete || saving) return
     setSaving(true)
     setError(null)
     try {
-      await deleteUser(user.id)
+      await deleteUser(pendingDelete.user.id)
+      setPendingDelete(null)
       await refresh()
     } catch (err) {
+      setPendingDelete(null)
       setError(err instanceof Error ? err.message : 'Delete failed')
     } finally {
       setSaving(false)
@@ -872,7 +903,7 @@ export default function UsersPage() {
                         onEdit={() => startEdit(u)}
                         onDelete={() => void handleDelete(u)}
                         onRemoveFromList={() => setPendingRemoval(u)}
-                        disabled={saving}
+                        disabled={saving || checkingDelete}
                       />
                     </div>
                   </td>
@@ -933,6 +964,64 @@ export default function UsersPage() {
               </div>
             </section>
 
+          </div>
+        </Modal>
+      )}
+
+      {pendingDelete && (
+        <Modal
+          title={t('common.delete')}
+          closeLabel={t('common.close')}
+          size="details"
+          onClose={() => {
+            if (!saving) setPendingDelete(null)
+          }}
+        >
+          <div className="user-details-card user-removal-card">
+            <div className="user-removal-illustration" aria-hidden="true">
+              <span>
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path d="M4.5 7h15M9 7V4.8h6V7m2.8 0-.8 13H7L6.2 7m3.3 3v6m5-6v6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </span>
+            </div>
+            <section className="user-removal-copy" aria-live="polite">
+              <h3>{t('common.delete')}</h3>
+              <p>
+                {pendingDelete.user.employeeId !== null
+                  ? t('users.employeeDeleteConfirm', {
+                      name: pendingDelete.user.fullName,
+                      username:
+                        pendingDelete.username ??
+                        t('users.noLinkedLoginAccount'),
+                    })
+                  : t('users.deleteAccountConfirm', {
+                      name: pendingDelete.user.fullName,
+                      username:
+                        pendingDelete.username ??
+                        t('users.noLinkedLoginAccount'),
+                    })}
+              </p>
+              <p>{t('users.permanentDeleteWarning')}</p>
+            </section>
+            <div className="user-removal-actions">
+              <button
+                type="button"
+                className="app-button app-button--secondary"
+                disabled={saving}
+                onClick={() => setPendingDelete(null)}
+              >
+                {t('common.cancel')}
+              </button>
+              <button
+                type="button"
+                className="app-button app-button--danger user-removal-confirm"
+                disabled={saving}
+                onClick={() => void confirmDelete()}
+              >
+                {saving ? t('common.saving') : t('common.delete')}
+              </button>
+            </div>
           </div>
         </Modal>
       )}

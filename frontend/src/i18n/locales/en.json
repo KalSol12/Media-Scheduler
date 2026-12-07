@@ -323,6 +323,7 @@
     "deleteUser": "Delete {{name}}",
     "deleteUserConfirm": "Permanently delete {{name}}'s account and linked employee/work-role records? This cannot be undone. Schedules created by this user will remain, but their owner will be cleared.",
     "employeeDeleteConfirm": "Permanently delete employee “{{name}}” (login username: {{username}}) and all linked role assignments?",
+    "deleteAccountConfirm": "Permanently delete {{name}}'s login account (username: {{username}})? This cannot be undone.",
     "permanentDeleteWarning": "This deletion is permanent and cannot be undone.",
     "noLinkedLoginAccount": "No linked login account",
     "employeeDeleteBlocked": "This employee has past or current schedule assignments, so they cannot be deleted.",

@@ -324,6 +324,7 @@
     "deleteUser": "{{name}}ን ሰርዝ",
     "deleteUserConfirm": "የ{{name}}ን መለያ፣ የተገናኘውን ሰራተኛ እና የስራ ሚና መዝገቦችን በቋሚነት ይሰርዙ? ይህ እርምጃ መመለስ አይቻልም። ይህ ተጠቃሚ የፈጠራቸው መርሐግብሮች ይቀመጣሉ፣ ግን ባለቤታቸው ይወገዳል።",
     "employeeDeleteConfirm": "ሰራተኛውን “{{name}}” (የመግቢያ ስም፦ {{username}}) እና ሁሉንም የተገናኙ የሥራ ሚናዎች በቋሚነት ይሰርዙ?",
+    "deleteAccountConfirm": "የ{{name}}ን የመግቢያ መለያ (የመግቢያ ስም፦ {{username}}) በቋሚነት ይሰርዙ? ይህ እርምጃ መመለስ አይቻልም።",
     "permanentDeleteWarning": "ይህ ስረዛ ቋሚ ነው እና መመለስ አይቻልም።",
     "noLinkedLoginAccount": "የተገናኘ የመግቢያ መለያ የለም",
     "employeeDeleteBlocked": "ይህ ሰራተኛ በቀድሞ ወይም አሁን ባሉ መርሐግብሮች ላይ ስለተመደበ መሰረዝ አይቻልም።",
