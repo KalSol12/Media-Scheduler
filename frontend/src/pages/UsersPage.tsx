@@ -63,13 +63,11 @@ function UserActionsMenu({
   onView,
   onEdit,
   onDelete,
-  onRemoveFromList,
   disabled,
 }: {
   onView: () => void
   onEdit: () => void
   onDelete: () => void
-  onRemoveFromList: () => void
   disabled: boolean
 }) {
   const { t } = useTranslation()
@@ -116,7 +114,6 @@ function UserActionsMenu({
   const actions = [
     { label: t('users.viewDetails'), run: onView },
     { label: t('common.edit'), run: onEdit },
-    { label: t('users.removeFromListTitle'), run: onRemoveFromList },
     { label: t('common.delete'), run: onDelete, danger: true },
   ]
   return (
@@ -256,7 +253,6 @@ export default function UsersPage() {
     user: AppUser
     username: string | null
   } | null>(null)
-  const [pendingRemoval, setPendingRemoval] = useState<AppUser | null>(null)
   const [form, setForm] = useState<UserForm>(emptyForm())
   const [saving, setSaving] = useState(false)
   const [checkingDelete, setCheckingDelete] = useState(false)
@@ -351,13 +347,6 @@ export default function UsersPage() {
     setShowForm(false)
     setEditing(null)
     setError(null)
-  }
-
-  const removeUserFromCurrentView = () => {
-    if (!pendingRemoval) return
-    setUsers((current) => current.filter((item) => item.id !== pendingRemoval.id))
-    if (viewing?.id === pendingRemoval.id) setViewing(null)
-    setPendingRemoval(null)
   }
 
   const handleDelete = async (user: AppUser) => {
@@ -902,7 +891,6 @@ export default function UsersPage() {
                         onView={() => setViewing(u)}
                         onEdit={() => startEdit(u)}
                         onDelete={() => void handleDelete(u)}
-                        onRemoveFromList={() => setPendingRemoval(u)}
                         disabled={saving || checkingDelete}
                       />
                     </div>
@@ -1026,36 +1014,6 @@ export default function UsersPage() {
         </Modal>
       )}
 
-      {pendingRemoval && (
-        <Modal
-          title={t('users.removeFromListTitle')}
-          closeLabel={t('common.close')}
-          size="details"
-          onClose={() => setPendingRemoval(null)}
-        >
-          <div className="user-details-card user-removal-card">
-            <div className="user-removal-illustration" aria-hidden="true">
-              <span>
-                <svg viewBox="0 0 24 24" fill="none">
-                  <path d="M4.5 7h15M9 7V4.8h6V7m2.8 0-.8 13H7L6.2 7m3.3 3v6m5-6v6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </span>
-            </div>
-            <section className="user-removal-copy" aria-live="polite">
-              <h3>{t('users.removeFromListTitle')}</h3>
-              <p>{t('users.removeFromListConfirm', { name: pendingRemoval.fullName })}</p>
-            </section>
-            <div className="user-removal-actions">
-              <button type="button" className="app-button app-button--secondary" onClick={() => setPendingRemoval(null)}>
-                {t('common.cancel')}
-              </button>
-              <button type="button" className="app-button app-button--danger user-removal-confirm" onClick={removeUserFromCurrentView}>
-                {t('common.delete')}
-              </button>
-            </div>
-          </div>
-        </Modal>
-      )}
     </div>
   )
 }
