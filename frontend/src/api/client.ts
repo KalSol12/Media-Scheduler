@@ -171,6 +171,7 @@ export interface AppUser {
   roles: string[]
   workRoles: number[]
   isActive: boolean
+  hasScheduleAssignments: boolean
 }
 export interface CreateUserPayload {
   email: string
@@ -193,6 +194,9 @@ export interface CreateUserResponse {
   user: AppUser
   generatedPassword: string | null
 }
+export interface RegenerateUserPasswordResponse {
+  generatedPassword: string
+}
 export const getUsers = () => get<AppUser[]>('/users')
 export const getUserRoles = () => get<string[]>('/users/roles')
 export const getUnlinkedEmployees = () =>
@@ -207,6 +211,9 @@ export const createUser = (data: CreateUserPayload) =>
   post<CreateUserResponse>('/users', data)
 export const updateUser = (id: string, data: UpdateUserPayload) =>
   put<AppUser>(`/users/${id}`, data)
+export const deleteUser = (id: string) => del<void>(`/users/${id}`)
+export const regenerateUserPassword = (id: string) =>
+  post<RegenerateUserPasswordResponse>(`/users/${id}/regenerate-password`, {})
 
 // ScheduleRevisions
 export interface ScheduleRevision {

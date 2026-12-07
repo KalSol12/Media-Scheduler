@@ -1,9 +1,9 @@
-using System.Security.Cryptography;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MediaScheduler.Api.Data;
+using MediaScheduler.Api.Dtos;
 using MediaScheduler.Api.Models;
 using MediaScheduler.Api.Services;
 
@@ -46,15 +46,9 @@ public class UsersController : ControllerBase
         int[]? WorkRoles,
         bool IsActive);
 
-    private static string GeneratePassword()
-    {
-        const string chars =
-            "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789!@#%";
-        var bytes = RandomNumberGenerator.GetBytes(10);
-        return new string(bytes.Select(b => chars[b % chars.Length]).ToArray());
-    }
-
-    private async Task<object> ToDtoAsync(ApplicationUser user)
+    private async Task<object> ToDtoAsync(
+        ApplicationUser user,
+        CancellationToken cancellationToken = default)
     {
         var roles = await _userManager.GetRolesAsync(user);
         var employee = user.EmployeeId == null
@@ -62,15 +56,18 @@ public class UsersController : ControllerBase
             : await _context.Employees
                 .Where(e => e.Id == user.EmployeeId.Value)
                 .Select(e => new { e.Id, e.EmployeeCode, e.FullName, e.IsActive })
-                .FirstOrDefaultAsync();
+                .FirstOrDefaultAsync(cancellationToken);
         var workRoles = user.EmployeeId == null
             ? new List<int>()
             : (await _context.EmployeeRoleAssignments
                 .Where(r => r.EmployeeId == user.EmployeeId.Value && r.IsActive)
                 .Select(r => r.Role)
-                .ToListAsync())
+                .ToListAsync(cancellationToken))
                 .Select(r => (int)r)
                 .ToList();
+        var hasScheduleAssignments = user.EmployeeId != null
+            && await UserScheduleAssignmentPolicy.HasAssignmentsAsync(
+                _context, user.EmployeeId.Value, cancellationToken);
         return new
         {
             id = user.Id,
@@ -82,6 +79,7 @@ public class UsersController : ControllerBase
                 ? (string?)employee.EmployeeCode : null,
             roles,
             workRoles,
+            hasScheduleAssignments,
             isActive = !(user.LockoutEnabled
                 && user.LockoutEnd.HasValue
                 && user.LockoutEnd.Value > DateTimeOffset.UtcNow)
@@ -96,12 +94,12 @@ public class UsersController : ControllerBase
 
     // GET: api/users
     [HttpGet]
-    public async Task<IActionResult> GetUsers()
+    public async Task<IActionResult> GetUsers(CancellationToken cancellationToken)
     {
-        var users = await _userManager.Users.ToListAsync();
+        var users = await _userManager.Users.ToListAsync(cancellationToken);
         var dtos = new List<object>();
         foreach (var user in users)
-            dtos.Add(await ToDtoAsync(user));
+            dtos.Add(await ToDtoAsync(user, cancellationToken));
         return Ok(dtos);
     }
 
@@ -180,7 +178,7 @@ public class UsersController : ControllerBase
 
         var employeeCode = request.EmployeeCode?.Trim();
         var generatedPassword = string.IsNullOrWhiteSpace(request.Password)
-            ? GeneratePassword()
+            ? TemporaryPasswordGenerator.Generate()
             : request.Password;
 
         var user = new ApplicationUser
@@ -289,6 +287,104 @@ public class UsersController : ControllerBase
                 ? generatedPassword
                 : null
         });
+    }
+
+    /// <summary>Regenerates an account's temporary password.</summary>
+    [HttpPost("{id}/regenerate-password")]
+    [ProducesResponseType(typeof(RegeneratePasswordResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RegeneratePassword(
+        string id,
+        CancellationToken cancellationToken)
+    {
+        var user = await _userManager.FindByIdAsync(id);
+        if (user == null) return NotFound();
+
+        cancellationToken.ThrowIfCancellationRequested();
+        var password = TemporaryPasswordGenerator.Generate();
+        var resetToken = await _userManager.GeneratePasswordResetTokenAsync(user);
+        var result = await _userManager.ResetPasswordAsync(user, resetToken, password);
+        if (!result.Succeeded)
+            return BadRequest(new
+            {
+                errors = result.Errors.Select(error => error.Description)
+            });
+
+        return Ok(new RegeneratePasswordResponse(password));
+    }
+
+    /// <summary>Permanently deletes an unassigned account and its linked employee records.</summary>
+    [HttpDelete("{id}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> DeleteUser(
+        string id,
+        CancellationToken cancellationToken)
+    {
+        var user = await _userManager.FindByIdAsync(id);
+        if (user == null) return NotFound();
+
+        await using var transaction =
+            await _context.Database.BeginTransactionAsync(cancellationToken);
+
+        if (user.EmployeeId is int employeeId)
+        {
+            if (await _userManager.Users.AnyAsync(
+                existing => existing.EmployeeId == employeeId && existing.Id != id,
+                cancellationToken))
+            {
+                return Conflict(new
+                {
+                    message = "This employee is linked to multiple login accounts; resolve the duplicate links first"
+                });
+            }
+
+            if (await UserScheduleAssignmentPolicy.HasAssignmentsAsync(
+                _context, employeeId, cancellationToken))
+            {
+                return Conflict(new
+                {
+                    message = "This employee has schedule assignments, so this account cannot be deleted."
+                });
+            }
+        }
+
+        var employee = user.EmployeeId is int linkedEmployeeId
+            ? await _context.Employees.FirstOrDefaultAsync(
+                existing => existing.Id == linkedEmployeeId,
+                cancellationToken)
+            : null;
+        if (user.EmployeeId != null && employee == null)
+            return Conflict(new { message = "The linked employee record was not found" });
+
+        var ownedSchedules = await _context.DailyScheduleEntries
+            .Where(schedule => schedule.OwnerUserId == user.Id)
+            .ToListAsync(cancellationToken);
+        foreach (var schedule in ownedSchedules)
+            schedule.OwnerUserId = null;
+
+        var deleteResult = await _userManager.DeleteAsync(user);
+        if (!deleteResult.Succeeded)
+            return BadRequest(new
+            {
+                errors = deleteResult.Errors.Select(error => error.Description)
+            });
+
+        if (employee != null)
+        {
+            var assignments = await _context.EmployeeRoleAssignments
+                .Where(assignment => assignment.EmployeeId == employee.Id)
+                .ToListAsync(cancellationToken);
+            _context.EmployeeRoleAssignments.RemoveRange(assignments);
+            _context.Employees.Remove(employee);
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return NoContent();
     }
 
     // PUT: api/users/{id} — update profile, roles, work roles, active state

@@ -3,9 +3,12 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import {
   createUser,
+  deleteUser,
   getEmployeeLinkIssues,
+  getUnlinkedEmployees,
   getUserRoles,
   getUsers,
+  regenerateUserPassword,
   updateUser,
   type AppUser,
   type CreateUserPayload,
@@ -13,7 +16,7 @@ import {
   type UpdateUserPayload,
 } from '../api/client'
 import Modal from '../components/Modal'
-import { PersonnelRole } from '../api/types'
+import { PersonnelRole, type Employee } from '../api/types'
 
 const WORK_ROLES = [
   PersonnelRole.Reporter,
@@ -169,6 +172,7 @@ function UserRoleDropdown({
 export default function UsersPage() {
   const { t } = useTranslation()
   const [users, setUsers] = useState<AppUser[]>([])
+  const [unlinkedEmployees, setUnlinkedEmployees] = useState<Employee[]>([])
   const [linkIssues, setLinkIssues] = useState<EmployeeLinkIssue[]>([])
   const [loginRoles, setLoginRoles] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
@@ -183,6 +187,7 @@ export default function UsersPage() {
   const [generatedPassword, setGeneratedPassword] = useState<{
     email: string
     password: string
+    purpose: 'created' | 'regenerated'
   } | null>(null)
   const [copied, setCopied] = useState(false)
 
@@ -208,13 +213,15 @@ export default function UsersPage() {
     setLoading(true)
     setError(null)
     try {
-      const [u, r, issues] = await Promise.all([
+      const [u, r, employees, issues] = await Promise.all([
         getUsers(),
         getUserRoles(),
+        getUnlinkedEmployees(),
         getEmployeeLinkIssues(),
       ])
       setUsers(u)
       setLoginRoles(r)
+      setUnlinkedEmployees(employees)
       setLinkIssues(issues)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load')
@@ -227,14 +234,14 @@ export default function UsersPage() {
     void refresh()
   }, [refresh])
 
-  const startCreate = () => {
+  const startCreate = (employee?: Employee) => {
     setError(null)
     setViewing(null)
     setEditing(null)
     setForm({
       ...emptyForm(),
-      employeeCode: '',
-      fullName: '',
+      employeeCode: employee?.employeeCode ?? '',
+      fullName: employee?.fullName ?? '',
     })
     setGeneratedPassword(null)
     setShowPassword(false)
@@ -274,6 +281,58 @@ export default function UsersPage() {
     setUsers((current) => current.filter((item) => item.id !== pendingRemoval.id))
     if (viewing?.id === pendingRemoval.id) setViewing(null)
     setPendingRemoval(null)
+  }
+
+  const handleDelete = async (user: AppUser) => {
+    if (user.hasScheduleAssignments) {
+      window.alert(t('users.deleteBlocked'))
+      return
+    }
+    if (!window.confirm(t('users.deleteUserConfirm', { name: user.fullName })))
+      return
+
+    setSaving(true)
+    setError(null)
+    try {
+      await deleteUser(user.id)
+      await refresh()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Delete failed')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleRegeneratePassword = async () => {
+    if (!editing) return
+    if (
+      !window.confirm(
+        t('users.regeneratePasswordConfirm', {
+          email: editing.email ?? editing.fullName,
+        }),
+      )
+    ) {
+      return
+    }
+
+    setSaving(true)
+    setError(null)
+    try {
+      const result = await regenerateUserPassword(editing.id)
+      setGeneratedPassword({
+        email: editing.email ?? editing.fullName,
+        password: result.generatedPassword,
+        purpose: 'regenerated',
+      })
+      setCopied(false)
+      setShowForm(false)
+      setEditing(null)
+      await refresh()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Password reset failed')
+    } finally {
+      setSaving(false)
+    }
   }
 
   const handleSubmit = async (e: FormEvent) => {
@@ -317,7 +376,9 @@ export default function UsersPage() {
           setGeneratedPassword({
             email: res.user.email ?? form.email,
             password: res.generatedPassword,
+            purpose: 'created',
           })
+          setCopied(false)
         }
       }
       setShowForm(false)
@@ -359,7 +420,11 @@ export default function UsersPage() {
 
       {generatedPassword && (
         <Modal
-          title={t('users.generatedPasswordTitle')}
+          title={t(
+            generatedPassword.purpose === 'regenerated'
+              ? 'users.regeneratedPasswordTitle'
+              : 'users.generatedPasswordTitle',
+          )}
           closeLabel={t('common.close')}
           size="details"
           onClose={() => setGeneratedPassword(null)}
@@ -371,7 +436,14 @@ export default function UsersPage() {
               </span>
               <div className="user-details-identity">
                 <h3>{generatedPassword.email}</h3>
-                <p>{t('users.generatedPasswordHint', { email: generatedPassword.email })}</p>
+                <p>
+                  {t(
+                    generatedPassword.purpose === 'regenerated'
+                      ? 'users.regeneratedPasswordHint'
+                      : 'users.generatedPasswordHint',
+                    { email: generatedPassword.email },
+                  )}
+                </p>
               </div>
             </div>
             <section className="user-details-section user-password-content">
@@ -406,6 +478,42 @@ export default function UsersPage() {
               </li>
             ))}
           </ul>
+        </section>
+      )}
+
+      {unlinkedEmployees.length > 0 && (
+        <section className="surface-card p-4" aria-labelledby="unlinked-employees-heading">
+          <div className="mb-3">
+            <h2 id="unlinked-employees-heading" className="text-base font-semibold text-slate-800">
+              {t('users.unlinkedEmployees')}
+            </h2>
+            <p className="text-sm text-slate-500 mt-1">
+              {t('users.unlinkedEmployeesHint')}
+            </p>
+          </div>
+          <div className="divide-y divide-slate-100">
+            {unlinkedEmployees.map((employee) => (
+              <div
+                key={employee.id}
+                className="flex flex-wrap items-center justify-between gap-3 py-3"
+              >
+                <div>
+                  <div className="font-medium text-slate-800">{employee.fullName}</div>
+                  <div className="text-sm text-slate-500">
+                    {employee.employeeCode}
+                    {!employee.isActive && ` · ${t('users.inactive')}`}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => startCreate(employee)}
+                  className="app-button app-button--secondary app-button--small"
+                >
+                  {t('users.createAccount')}
+                </button>
+              </div>
+            ))}
+          </div>
         </section>
       )}
 
@@ -582,6 +690,18 @@ export default function UsersPage() {
           </div>
           </section>
           <div className="user-account-actions sm:col-span-2 lg:col-span-3">
+            {editing && (
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => void handleRegeneratePassword()}
+                className="app-button app-button--secondary"
+              >
+                {saving
+                  ? t('users.regeneratingPassword')
+                  : t('users.regeneratePassword')}
+              </button>
+            )}
             <button
               type="submit"
               disabled={saving}
@@ -671,8 +791,22 @@ export default function UsersPage() {
                       <button type="button" onClick={() => startEdit(u)} className="table-action table-action--icon" aria-label={t('common.edit')} title={t('common.edit')}>
                         <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m14 5 5 5M4 20l4.2-.9L19 8.3a2.1 2.1 0 0 0-3-3L5.2 16.1 4 20Z" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
                       </button>
-                      <button type="button" onClick={() => setPendingRemoval(u)} className="table-action table-action--icon table-action--danger" aria-label={t('common.delete')} title={t('common.delete')}>
+                      <button type="button" onClick={() => setPendingRemoval(u)} className="table-action table-action--icon table-action--danger" aria-label={t('users.removeFromListTitle')} title={t('users.removeFromListTitle')}>
                         <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4.5 7h15M9 7V4.8h6V7m2.8 0-.8 13H7L6.2 7m3.3 3v6m5-6v6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={saving}
+                        title={
+                          u.hasScheduleAssignments
+                            ? t('users.deleteBlocked')
+                            : t('users.deleteUser', { name: u.fullName })
+                        }
+                        aria-label={t('users.deleteUser', { name: u.fullName })}
+                        onClick={() => void handleDelete(u)}
+                        className="app-button app-button--danger app-button--small"
+                      >
+                        {t('common.delete')}
                       </button>
                     </div>
                   </td>

@@ -1,6 +1,21 @@
 @MediaScheduler.Api_HostAddress = http://localhost:5003
+@adminToken = REPLACE_WITH_ADMIN_TOKEN
 
 GET {{MediaScheduler.Api_HostAddress}}/weatherforecast/
 Accept: application/json
 
 ###
+
+@userId = REPLACE_WITH_USER_ID
+
+### Regenerate an account password (Admin)
+POST {{MediaScheduler.Api_HostAddress}}/api/users/{{userId}}/regenerate-password
+Authorization: Bearer {{adminToken}}
+
+### Permanently delete an unassigned account (Admin)
+DELETE {{MediaScheduler.Api_HostAddress}}/api/users/{{userId}}
+Authorization: Bearer {{adminToken}}
+
+### Deletion is rejected when the employee has any schedule assignment
+DELETE {{MediaScheduler.Api_HostAddress}}/api/users/{{userId}}
+Authorization: Bearer {{adminToken}}
