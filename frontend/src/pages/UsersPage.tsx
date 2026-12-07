@@ -75,9 +75,8 @@ function UserRoleDropdown({
   multiple?: boolean
   required?: boolean
 }) {
-  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  const [position, setPosition] = useState<{ top: number; left: number; width: number; maxHeight: number } | null>(null)
+  const [position, setPosition] = useState<{ bottom: number; left: number; width: number; maxHeight: number } | null>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -92,8 +91,8 @@ function UserRoleDropdown({
       const left = Math.max(12, Math.min(rect.left, window.innerWidth - width - 12))
       const above = rect.top - 12
       const maxHeight = Math.min(220, Math.max(100, above))
-      const top = Math.max(8, rect.top - maxHeight - 4)
-      setPosition({ top, left, width, maxHeight })
+      const bottom = Math.max(8, window.innerHeight - rect.top + 4)
+      setPosition({ bottom, left, width, maxHeight })
     }
     updatePosition()
     const onPointerDown = (event: MouseEvent) => {
@@ -118,7 +117,7 @@ function UserRoleDropdown({
   const valueLabel = selected.length === 0
     ? placeholder
     : multiple
-      ? t('approvals.selectedCount', { count: selected.length })
+      ? selectedLabels.join(', ')
       : selectedLabels[0]
 
   return (
