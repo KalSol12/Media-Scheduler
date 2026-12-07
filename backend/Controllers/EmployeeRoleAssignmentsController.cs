@@ -99,7 +99,7 @@ namespace MediaScheduler.Api.Controllers
                 return NotFound();
             }
 
-            _context.EmployeeRoleAssignments.Remove(employeeRoleAssignment);
+            employeeRoleAssignment.IsActive = false;
             await _context.SaveChangesAsync();
 
             return NoContent();

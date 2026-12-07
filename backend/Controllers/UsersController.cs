@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MediaScheduler.Api.Data;
 using MediaScheduler.Api.Models;
+using MediaScheduler.Api.Services;
 
 namespace MediaScheduler.Api.Controllers;
 
@@ -104,6 +105,52 @@ public class UsersController : ControllerBase
         return Ok(dtos);
     }
 
+    [HttpGet("unlinked-employees")]
+    public async Task<IActionResult> GetUnlinkedEmployees()
+    {
+        var linkedEmployeeIds = _userManager.Users
+            .Where(user => user.EmployeeId != null)
+            .Select(user => user.EmployeeId!.Value);
+        var employees = await _context.Employees
+            .Where(employee => !linkedEmployeeIds.Contains(employee.Id))
+            .OrderBy(employee => employee.FullName)
+            .Select(employee => new
+            {
+                employee.Id,
+                employee.EmployeeCode,
+                employee.FullName,
+                employee.IsActive,
+                employee.CreatedAt
+            })
+            .ToListAsync();
+
+        return Ok(employees);
+    }
+
+    [HttpGet("link-issues")]
+    public async Task<IActionResult> GetLinkIssues()
+    {
+        var links = await _userManager.Users
+            .Where(user => user.EmployeeId != null)
+            .Select(user => new
+            {
+                EmployeeId = user.EmployeeId!.Value,
+                user.Email
+            })
+            .ToListAsync();
+        var duplicateLinks = links
+            .GroupBy(link => link.EmployeeId)
+            .Where(group => group.Count() > 1)
+            .Select(group => new
+            {
+                employeeId = group.Key,
+                emails = group.Select(link => link.Email).ToArray()
+            })
+            .ToList();
+
+        return Ok(duplicateLinks);
+    }
+
     // POST: api/users — admin creates an account; returns the generated
     // password once when none was supplied.
     [HttpPost]
@@ -113,12 +160,28 @@ public class UsersController : ControllerBase
             || string.IsNullOrWhiteSpace(request.FullName))
             return BadRequest(new { message = "Email and full name are required" });
 
-        if (await _userManager.FindByEmailAsync(request.Email) != null)
-            return Conflict(new { message = "A user with this email already exists" });
+        var roles = (request.Roles ?? new[] { "Employee" })
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        var roleError = EmployeeAccountPolicy.ValidateLoginRoleSelection(roles);
+        if (roleError != null)
+            return BadRequest(new { message = roleError });
+        var linkError = EmployeeAccountPolicy.ValidateLink(
+            roles,
+            request.EmployeeCode,
+            request.WorkRoles is { Length: > 0 });
+        if (linkError != null)
+            return BadRequest(new { message = linkError });
+        foreach (var role in roles)
+        {
+            if (!await _roleManager.RoleExistsAsync(role))
+                return BadRequest(new { message = $"Unknown login role: {role}" });
+        }
 
+        var employeeCode = request.EmployeeCode?.Trim();
         var generatedPassword = string.IsNullOrWhiteSpace(request.Password)
             ? GeneratePassword()
-            : request.Password!;
+            : request.Password;
 
         var user = new ApplicationUser
         {
@@ -128,6 +191,11 @@ public class UsersController : ControllerBase
             PhoneNumber = request.PhoneNumber
         };
 
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+
+        if (await _userManager.FindByEmailAsync(request.Email) != null)
+            return Conflict(new { message = "A user with this email already exists" });
+
         var result = await _userManager.CreateAsync(user, generatedPassword);
         if (!result.Succeeded)
             return BadRequest(new
@@ -135,35 +203,54 @@ public class UsersController : ControllerBase
                 errors = result.Errors.Select(e => e.Description)
             });
 
-        var roles = request.Roles is { Length: > 0 }
-            ? request.Roles
-            : new[] { "Employee" };
         foreach (var role in roles)
         {
-            if (await _roleManager.RoleExistsAsync(role))
-                await _userManager.AddToRoleAsync(user, role);
+            var roleResult = await _userManager.AddToRoleAsync(user, role);
+            if (!roleResult.Succeeded)
+                return BadRequest(new
+                {
+                    errors = roleResult.Errors.Select(e => e.Description)
+                });
         }
 
-        // Optionally link (or create) the Employee record used for schedule
-        // assignments and work roles.
         int? employeeId = null;
-        if (!string.IsNullOrWhiteSpace(request.EmployeeCode))
+        if (!string.IsNullOrWhiteSpace(employeeCode))
         {
             var employee = await _context.Employees
-                .FirstOrDefaultAsync(e => e.EmployeeCode == request.EmployeeCode);
+                .FirstOrDefaultAsync(e => e.EmployeeCode == employeeCode);
             if (employee == null)
             {
                 employee = new Employee
                 {
-                    EmployeeCode = request.EmployeeCode,
+                    EmployeeCode = employeeCode,
                     FullName = request.FullName,
                     IsActive = true
                 };
                 _context.Employees.Add(employee);
                 await _context.SaveChangesAsync();
             }
+            else if (await _userManager.Users.AnyAsync(
+                existing => existing.EmployeeId == employee.Id))
+            {
+                return Conflict(new
+                {
+                    message = "This employee is already linked to a login account"
+                });
+            }
+
+            employee.FullName = request.FullName;
             user.EmployeeId = employee.Id;
-            await _userManager.UpdateAsync(user);
+            if (!employee.IsActive)
+            {
+                user.LockoutEnabled = true;
+                user.LockoutEnd = DateTimeOffset.UtcNow.AddYears(100);
+            }
+            var linkResult = await _userManager.UpdateAsync(user);
+            if (!linkResult.Succeeded)
+                return BadRequest(new
+                {
+                    errors = linkResult.Errors.Select(e => e.Description)
+                });
             employeeId = employee.Id;
         }
 
@@ -183,11 +270,18 @@ public class UsersController : ControllerBase
                         Role = role,
                         IsActive = true
                     });
+                else
+                {
+                    var assignment = await _context.EmployeeRoleAssignments
+                        .FirstAsync(r => r.EmployeeId == employeeId.Value && r.Role == role);
+                    assignment.IsActive = true;
+                }
             }
             await _context.SaveChangesAsync();
         }
 
         var dto = await ToDtoAsync(user);
+        await transaction.CommitAsync();
         return Ok(new
         {
             user = dto,
@@ -204,31 +298,111 @@ public class UsersController : ControllerBase
         var user = await _userManager.FindByIdAsync(id);
         if (user == null) return NotFound();
 
-        user.FullName = request.FullName;
-        user.PhoneNumber = request.PhoneNumber;
-
-        // Link/unlink the Employee record by code
-        if (!string.IsNullOrWhiteSpace(request.EmployeeCode))
+        var currentRoles = await _userManager.GetRolesAsync(user);
+        var currentRoleArray = currentRoles.ToArray();
+        if (request.Roles == null
+            && EmployeeAccountPolicy.ValidateLoginRoleSelection(currentRoleArray) != null)
         {
-            var employee = await _context.Employees
-                .FirstOrDefaultAsync(e => e.EmployeeCode == request.EmployeeCode);
+            return Conflict(new
+            {
+                message = "This account does not have exactly one supported login role. Choose one explicitly before updating."
+            });
+        }
+
+        var desiredRoles = request.Roles == null
+            ? currentRoleArray
+            : request.Roles.Distinct(StringComparer.Ordinal).ToArray();
+        var roleError = EmployeeAccountPolicy.ValidateLoginRoleSelection(desiredRoles);
+        if (roleError != null)
+            return BadRequest(new { message = roleError });
+        var requestedEmployeeCode = request.EmployeeCode?.Trim();
+        var linkError = EmployeeAccountPolicy.ValidateLink(
+            desiredRoles,
+            requestedEmployeeCode ?? (user.EmployeeId == null ? null : "linked"),
+            request.WorkRoles is { Length: > 0 });
+        if (linkError != null)
+            return BadRequest(new { message = linkError });
+        foreach (var role in desiredRoles)
+        {
+            if (!await _roleManager.RoleExistsAsync(role))
+                return BadRequest(new { message = $"Unknown login role: {role}" });
+        }
+
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        var employee = user.EmployeeId == null
+            ? null
+            : await _context.Employees.FindAsync(user.EmployeeId.Value);
+
+        if (employee != null)
+        {
+            if (request.EmployeeCode == string.Empty)
+                return BadRequest(new
+                {
+                    message = "An employee login cannot be unlinked from its employee record"
+                });
+
+            if (!string.IsNullOrWhiteSpace(requestedEmployeeCode)
+                && !string.Equals(
+                    requestedEmployeeCode,
+                    employee.EmployeeCode,
+                    StringComparison.Ordinal))
+            {
+                var matchingEmployee = await _context.Employees
+                    .FirstOrDefaultAsync(e => e.EmployeeCode == requestedEmployeeCode);
+                if (matchingEmployee != null && matchingEmployee.Id != employee.Id)
+                    return Conflict(new
+                    {
+                        message = "That employee code belongs to another employee"
+                    });
+
+                employee.EmployeeCode = requestedEmployeeCode;
+            }
+
+            employee.FullName = request.FullName;
+        }
+        else if (!string.IsNullOrWhiteSpace(requestedEmployeeCode))
+        {
+            employee = await _context.Employees
+                .FirstOrDefaultAsync(e => e.EmployeeCode == requestedEmployeeCode);
             if (employee == null)
             {
                 employee = new Employee
                 {
-                    EmployeeCode = request.EmployeeCode,
+                    EmployeeCode = requestedEmployeeCode,
                     FullName = request.FullName,
                     IsActive = true
                 };
                 _context.Employees.Add(employee);
                 await _context.SaveChangesAsync();
             }
+            else if (await _userManager.Users.AnyAsync(
+                existing => existing.EmployeeId == employee.Id && existing.Id != user.Id))
+            {
+                return Conflict(new
+                {
+                    message = "This employee is already linked to another login account"
+                });
+            }
+
             user.EmployeeId = employee.Id;
         }
-        else if (request.EmployeeCode == string.Empty)
+
+        if (desiredRoles.Contains("Employee", StringComparer.Ordinal)
+            && employee == null)
         {
-            user.EmployeeId = null;
+            return BadRequest(new
+            {
+                message = "An employee code is required for employee login and work roles."
+            });
         }
+
+        if (request.WorkRoles is { Length: > 0 } && employee == null)
+            return BadRequest(new { message = "Work roles require a linked employee" });
+
+        user.FullName = request.FullName;
+        user.PhoneNumber = request.PhoneNumber;
+        if (employee != null)
+            employee.IsActive = request.IsActive;
 
         var updateResult = await _userManager.UpdateAsync(user);
         if (!updateResult.Succeeded)
@@ -237,14 +411,23 @@ public class UsersController : ControllerBase
                 errors = updateResult.Errors.Select(e => e.Description)
             });
 
-        // Replace login roles (keep at least one)
-        if (request.Roles is { Length: > 0 })
+        if (request.Roles != null)
         {
-            var current = await _userManager.GetRolesAsync(user);
-            await _userManager.RemoveFromRolesAsync(user, current);
-            foreach (var role in request.Roles)
-                if (await _roleManager.RoleExistsAsync(role))
-                    await _userManager.AddToRoleAsync(user, role);
+            var removeResult = await _userManager.RemoveFromRolesAsync(user, currentRoles);
+            if (!removeResult.Succeeded)
+                return BadRequest(new
+                {
+                    errors = removeResult.Errors.Select(e => e.Description)
+                });
+            foreach (var role in desiredRoles)
+            {
+                var addResult = await _userManager.AddToRoleAsync(user, role);
+                if (!addResult.Succeeded)
+                    return BadRequest(new
+                    {
+                        errors = addResult.Errors.Select(e => e.Description)
+                    });
+            }
         }
 
         // Sync work-role assignments on the linked employee
@@ -277,8 +460,6 @@ public class UsersController : ControllerBase
             await _context.SaveChangesAsync();
         }
 
-        // Active toggle via lockout — CheckPasswordSignInAsync refuses
-        // locked-out users when LockoutEnabled is true.
         if (!request.IsActive)
         {
             user.LockoutEnabled = true;
@@ -288,8 +469,16 @@ public class UsersController : ControllerBase
         {
             user.LockoutEnd = null;
         }
-        await _userManager.UpdateAsync(user);
+        var statusResult = await _userManager.UpdateAsync(user);
+        if (!statusResult.Succeeded)
+            return BadRequest(new
+            {
+                errors = statusResult.Errors.Select(e => e.Description)
+            });
 
-        return Ok(await ToDtoAsync(user));
+        await _context.SaveChangesAsync();
+        var updatedUser = await ToDtoAsync(user);
+        await transaction.CommitAsync();
+        return Ok(updatedUser);
     }
 }

@@ -21,3 +21,5 @@ services:
         generateValue: true
       - key: Cors__AllowedOrigins__0
         value: https://frontend-five-kappa-22.vercel.app
+      - key: Cors__AllowedOrigins__1
+        value: https://media-scheduler-kappa.vercel.app

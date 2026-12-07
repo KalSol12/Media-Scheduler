@@ -521,7 +521,7 @@ export default function CrudPage<T extends { id: number }>({
         ) : rows.length === 0 ? (
           <div className="surface-card mobile-card-empty">
             <div className="table-empty-state" role="status">
-              <span className="table-empty-mark" aria-hidden="true">MS</span>
+              <span className="table-empty-mark" aria-hidden="true"><img src="/mk-logo.png" alt="" /></span>
               <span>{t('crud.noRecords')}</span>
             </div>
           </div>
@@ -609,7 +609,7 @@ export default function CrudPage<T extends { id: number }>({
               <tr>
                 <td colSpan={colCount}>
                   <div className="table-empty-state" role="status">
-                    <span className="table-empty-mark" aria-hidden="true">MS</span>
+                    <span className="table-empty-mark" aria-hidden="true"><img src="/mk-logo.png" alt="" /></span>
                     <span>{t('crud.noRecords')}</span>
                   </div>
                 </td>

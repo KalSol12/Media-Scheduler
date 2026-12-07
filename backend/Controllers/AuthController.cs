@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using MediaScheduler.Api.Data;
 using MediaScheduler.Api.Models;
+using MediaScheduler.Api.Services;
 
 namespace MediaScheduler.Api.Controllers;
 
@@ -41,6 +42,26 @@ public class AuthController : ControllerBase
     [AllowAnonymous]
     public async Task<IActionResult> Register(RegisterRequest request)
     {
+        var linkError = EmployeeAccountPolicy.ValidateLink(
+            ["Employee"],
+            request.EmployeeCode,
+            hasWorkRoles: false);
+        if (linkError != null)
+            return BadRequest(new { message = linkError });
+
+        var employeeCode = request.EmployeeCode!.Trim();
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        var employee = await _context.Employees
+            .FirstOrDefaultAsync(e => e.EmployeeCode == employeeCode);
+        if (employee != null && await _userManager.Users.AnyAsync(
+            existing => existing.EmployeeId == employee.Id))
+        {
+            return Conflict(new
+            {
+                message = "This employee is already linked to a login account"
+            });
+        }
+
         var user = new ApplicationUser
         {
             UserName = request.Email,
@@ -52,29 +73,41 @@ public class AuthController : ControllerBase
         if (!result.Succeeded)
             return BadRequest(new { errors = result.Errors.Select(e => e.Description) });
 
-        // Assign Employee role (roles are seeded at startup)
-        await _userManager.AddToRoleAsync(user, "Employee");
-
-        // Optionally link/create an Employee record
-        if (!string.IsNullOrWhiteSpace(request.EmployeeCode))
-        {
-            var employee = await _context.Employees
-                .FirstOrDefaultAsync(e => e.EmployeeCode == request.EmployeeCode);
-            if (employee == null)
+        var roleResult = await _userManager.AddToRoleAsync(user, "Employee");
+        if (!roleResult.Succeeded)
+            return BadRequest(new
             {
-                employee = new Employee
-                {
-                    EmployeeCode = request.EmployeeCode,
-                    FullName = request.FullName,
-                    IsActive = true
-                };
-                _context.Employees.Add(employee);
-                await _context.SaveChangesAsync();
-            }
-            user.EmployeeId = employee.Id;
-            await _userManager.UpdateAsync(user);
+                errors = roleResult.Errors.Select(error => error.Description)
+            });
+
+        if (employee == null)
+        {
+            employee = new Employee
+            {
+                EmployeeCode = employeeCode,
+                FullName = request.FullName,
+                IsActive = true
+            };
+            _context.Employees.Add(employee);
+            await _context.SaveChangesAsync();
         }
 
+        employee.FullName = request.FullName;
+        user.EmployeeId = employee.Id;
+        if (!employee.IsActive)
+        {
+            user.LockoutEnabled = true;
+            user.LockoutEnd = DateTimeOffset.UtcNow.AddYears(100);
+        }
+        var linkResult = await _userManager.UpdateAsync(user);
+        if (!linkResult.Succeeded)
+            return BadRequest(new
+            {
+                errors = linkResult.Errors.Select(error => error.Description)
+            });
+
+        await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
         return Ok(new { message = "Registered successfully" });
     }
 
@@ -92,6 +125,7 @@ public class AuthController : ControllerBase
             return Unauthorized(new { message = "Invalid email or password" });
 
         var roles = await _userManager.GetRolesAsync(user);
+        var workRoles = await GetWorkRolesAsync(user);
         var token = GenerateJwt(user, roles);
 
         return Ok(new
@@ -103,6 +137,7 @@ public class AuthController : ControllerBase
                 email = user.Email,
                 fullName = user.FullName,
                 employeeId = user.EmployeeId,
+                workRoles,
                 roles
             }
         });
@@ -117,14 +152,26 @@ public class AuthController : ControllerBase
         if (user == null) return Unauthorized();
 
         var roles = await _userManager.GetRolesAsync(user);
+        var workRoles = await GetWorkRolesAsync(user);
         return Ok(new
         {
             id = user.Id,
             email = user.Email,
             fullName = user.FullName,
             employeeId = user.EmployeeId,
+            workRoles,
             roles
         });
+    }
+
+    private async Task<int[]> GetWorkRolesAsync(ApplicationUser user)
+    {
+        if (user.EmployeeId == null) return Array.Empty<int>();
+
+        var roles = await WorkRoleProjection
+            .ActiveForEmployee(_context, user.EmployeeId.Value)
+            .ToArrayAsync();
+        return WorkRoleProjection.ToIds(roles);
     }
 
     private string GenerateJwt(ApplicationUser user, IList<string> roles)

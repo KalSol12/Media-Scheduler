@@ -2,14 +2,18 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   createUser,
+  getEmployeeLinkIssues,
+  getUnlinkedEmployees,
   getUserRoles,
   getUsers,
   updateUser,
   type AppUser,
   type CreateUserPayload,
+  type EmployeeLinkIssue,
   type UpdateUserPayload,
 } from '../api/client'
-import { PersonnelRole } from '../api/types'
+import Modal from '../components/Modal'
+import { PersonnelRole, type Employee } from '../api/types'
 
 const WORK_ROLES = [
   PersonnelRole.Reporter,
@@ -17,13 +21,15 @@ const WORK_ROLES = [
   PersonnelRole.Director,
 ]
 
+const LOGIN_ROLE_KEYS = ['Employee', 'Admin', 'Manager', 'AssistantManager']
+
 interface UserForm {
   email: string
   fullName: string
   phoneNumber: string
   employeeCode: string
   password: string
-  roles: string[]
+  loginRole: string
   workRoles: number[]
   isActive: boolean
 }
@@ -34,7 +40,7 @@ const emptyForm = (): UserForm => ({
   phoneNumber: '',
   employeeCode: '',
   password: '',
-  roles: ['Employee'],
+  loginRole: 'Employee',
   workRoles: [],
   isActive: true,
 })
@@ -45,11 +51,14 @@ const inputCls =
 export default function UsersPage() {
   const { t } = useTranslation()
   const [users, setUsers] = useState<AppUser[]>([])
+  const [unlinkedEmployees, setUnlinkedEmployees] = useState<Employee[]>([])
+  const [linkIssues, setLinkIssues] = useState<EmployeeLinkIssue[]>([])
   const [loginRoles, setLoginRoles] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState<AppUser | null>(null)
+  const [viewing, setViewing] = useState<AppUser | null>(null)
   const [form, setForm] = useState<UserForm>(emptyForm())
   const [saving, setSaving] = useState(false)
   const [generatedPassword, setGeneratedPassword] = useState<{
@@ -72,14 +81,24 @@ export default function UsersPage() {
   }
 
   const roleLabel = (r: string) => loginRoleLabels[r] ?? r
+  const loginRoleOptions = LOGIN_ROLE_KEYS.filter((role) =>
+    loginRoles.includes(role),
+  )
 
   const refresh = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
-      const [u, r] = await Promise.all([getUsers(), getUserRoles()])
+      const [u, r, employees, issues] = await Promise.all([
+        getUsers(),
+        getUserRoles(),
+        getUnlinkedEmployees(),
+        getEmployeeLinkIssues(),
+      ])
       setUsers(u)
       setLoginRoles(r)
+      setUnlinkedEmployees(employees)
+      setLinkIssues(issues)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load')
     } finally {
@@ -91,14 +110,22 @@ export default function UsersPage() {
     void refresh()
   }, [refresh])
 
-  const startCreate = () => {
+  const startCreate = (employee?: Employee) => {
+    setError(null)
+    setViewing(null)
     setEditing(null)
-    setForm(emptyForm())
+    setForm({
+      ...emptyForm(),
+      employeeCode: employee?.employeeCode ?? '',
+      fullName: employee?.fullName ?? '',
+    })
     setGeneratedPassword(null)
     setShowForm(true)
   }
 
   const startEdit = (user: AppUser) => {
+    setError(null)
+    setViewing(null)
     setEditing(user)
     setGeneratedPassword(null)
     setForm({
@@ -107,11 +134,20 @@ export default function UsersPage() {
       phoneNumber: user.phoneNumber ?? '',
       employeeCode: user.employeeCode ?? '',
       password: '',
-      roles: user.roles,
+      loginRole:
+        user.roles.length === 1 && LOGIN_ROLE_KEYS.includes(user.roles[0])
+          ? user.roles[0]
+          : '',
       workRoles: user.workRoles ?? [],
       isActive: user.isActive,
     })
     setShowForm(true)
+  }
+
+  const closeForm = () => {
+    setShowForm(false)
+    setEditing(null)
+    setError(null)
   }
 
   const toggleIn = <T,>(list: T[], v: T): T[] =>
@@ -119,6 +155,17 @@ export default function UsersPage() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
+    if (!form.loginRole) {
+      setError(t('users.loginRoleRequired'))
+      return
+    }
+    if (
+      (form.loginRole === 'Employee' || form.workRoles.length > 0) &&
+      !form.employeeCode.trim()
+    ) {
+      setError(t('users.employeeCodeRequired'))
+      return
+    }
     setSaving(true)
     setError(null)
     try {
@@ -127,7 +174,7 @@ export default function UsersPage() {
           fullName: form.fullName,
           phoneNumber: form.phoneNumber || undefined,
           employeeCode: form.employeeCode,
-          roles: form.roles,
+          roles: [form.loginRole],
           workRoles: form.workRoles,
           isActive: form.isActive,
         }
@@ -138,7 +185,7 @@ export default function UsersPage() {
           fullName: form.fullName,
           phoneNumber: form.phoneNumber || undefined,
           employeeCode: form.employeeCode || undefined,
-          roles: form.roles,
+          roles: [form.loginRole],
           workRoles: form.workRoles,
           password: form.password || undefined,
         }
@@ -181,7 +228,7 @@ export default function UsersPage() {
             {t('crud.recordsCount', { count: users.length })}
           </p>
         </div>
-        <button onClick={startCreate} className="app-button app-button--primary">
+        <button onClick={() => startCreate()} className="app-button app-button--primary">
           <span aria-hidden="true">+</span>
           {t('crud.addNew')}
         </button>
@@ -219,14 +266,77 @@ export default function UsersPage() {
         </div>
       )}
 
-      {error && (
+      {error && !showForm && (
         <div role="alert" className="app-alert app-alert--error">
           {error}
         </div>
       )}
 
+      {linkIssues.length > 0 && (
+        <section className="app-alert app-alert--error" role="alert">
+          <strong>{t('users.duplicateLinkWarning')}</strong>
+          <ul className="mt-2 list-disc pl-5">
+            {linkIssues.map((issue) => (
+              <li key={issue.employeeId}>
+                {t('users.employeeLinkIssue', {
+                  employeeId: issue.employeeId,
+                  emails: issue.emails.filter(Boolean).join(', '),
+                })}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {unlinkedEmployees.length > 0 && (
+        <section className="surface-card p-4" aria-labelledby="unlinked-employees-heading">
+          <div className="mb-3">
+            <h2 id="unlinked-employees-heading" className="text-base font-semibold text-slate-800">
+              {t('users.unlinkedEmployees')}
+            </h2>
+            <p className="text-sm text-slate-500 mt-1">
+              {t('users.unlinkedEmployeesHint')}
+            </p>
+          </div>
+          <div className="divide-y divide-slate-100">
+            {unlinkedEmployees.map((employee) => (
+              <div
+                key={employee.id}
+                className="flex flex-wrap items-center justify-between gap-3 py-3"
+              >
+                <div>
+                  <div className="font-medium text-slate-800">{employee.fullName}</div>
+                  <div className="text-sm text-slate-500">
+                    {employee.employeeCode}
+                    {!employee.isActive && ` · ${t('users.inactive')}`}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => startCreate(employee)}
+                  className="app-button app-button--secondary app-button--small"
+                >
+                  {t('users.createAccount')}
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {showForm && (
-        <form onSubmit={handleSubmit} className="crud-form surface-card">
+        <Modal
+          title={editing ? t('users.editAccountTitle') : t('users.createAccountTitle')}
+          closeLabel={t('common.close')}
+          size="form"
+          onClose={closeForm}
+        >
+        <form onSubmit={handleSubmit} className="crud-form">
+          {error && (
+            <div role="alert" className="sm:col-span-2 lg:col-span-3 app-alert app-alert--error">
+              {error}
+            </div>
+          )}
           <label className="block text-sm">
             <span className="block text-slate-600 mb-1">
               {t('auth.fullName')} <span className="text-red-500">*</span>
@@ -269,11 +379,17 @@ export default function UsersPage() {
             </span>
             <input
               value={form.employeeCode}
+              required={form.loginRole === 'Employee' || form.workRoles.length > 0}
               onChange={(e) =>
                 setForm({ ...form, employeeCode: e.target.value })
               }
               className={inputCls}
             />
+            {(form.loginRole === 'Employee' || form.workRoles.length > 0) && (
+              <span className="block text-xs text-gray-400 mt-1">
+                {t('users.employeeCodeRequired')}
+              </span>
+            )}
           </label>
           {!editing && (
             <label className="block text-sm">
@@ -307,27 +423,32 @@ export default function UsersPage() {
             </label>
           )}
           <fieldset className="block text-sm sm:col-span-2">
-            <span className="block text-slate-600 mb-1">
+            <legend className="block text-slate-600 mb-1">
               {t('users.loginRole')}
-            </span>
+            </legend>
             <div className="flex flex-wrap gap-3">
-              {loginRoles.map((r) => (
+              {loginRoleOptions.map((r) => (
                 <label key={r} className="flex items-center gap-1.5 text-sm">
                   <input
-                    type="checkbox"
-                    checked={form.roles.includes(r)}
-                    onChange={() =>
-                      setForm({
-                        ...form,
-                        roles: toggleIn(form.roles, r),
-                      })
-                    }
+                    type="radio"
+                    name="loginRole"
+                    required
+                    checked={form.loginRole === r}
+                    onChange={() => setForm({ ...form, loginRole: r })}
                     className="w-4 h-4"
                   />
                   {roleLabel(r)}
                 </label>
               ))}
             </div>
+            {editing && (
+              <span className="block text-xs text-gray-400 mt-1">
+                {editing.roles.length !== 1 ||
+                !LOGIN_ROLE_KEYS.includes(editing.roles[0])
+                  ? t('users.resolveExistingLoginRoles')
+                  : t('users.singleLoginRoleHint')}
+              </span>
+            )}
           </fieldset>
           <fieldset className="block text-sm sm:col-span-2">
             <span className="block text-slate-600 mb-1">
@@ -358,7 +479,7 @@ export default function UsersPage() {
           <div className="sm:col-span-2 lg:col-span-3 flex gap-2">
             <button
               type="submit"
-              disabled={saving || (!editing && form.roles.length === 0)}
+              disabled={saving}
               className="app-button app-button--primary"
             >
               {saving
@@ -369,16 +490,14 @@ export default function UsersPage() {
             </button>
             <button
               type="button"
-              onClick={() => {
-                setShowForm(false)
-                setEditing(null)
-              }}
+              onClick={closeForm}
               className="app-button app-button--secondary"
             >
               {t('common.cancel')}
             </button>
           </div>
         </form>
+        </Modal>
       )}
 
       <div className="surface-card table-scroll desktop-table-wrap">
@@ -422,7 +541,7 @@ export default function UsersPage() {
               <tr>
                 <td colSpan={8}>
                   <div className="table-empty-state" role="status">
-                    <span className="table-empty-mark" aria-hidden="true">MS</span>
+                    <span className="table-empty-mark" aria-hidden="true"><img src="/mk-logo.png" alt="" /></span>
                     <span>{t('crud.noRecords')}</span>
                   </div>
                 </td>
@@ -479,6 +598,13 @@ export default function UsersPage() {
                   <td className="px-4 py-2">
                     <button
                       type="button"
+                      onClick={() => setViewing(u)}
+                      className="table-action"
+                    >
+                      {t('users.viewDetails')}
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => startEdit(u)}
                       className="table-action"
                     >
@@ -491,6 +617,51 @@ export default function UsersPage() {
           </tbody>
         </table>
       </div>
+
+      {viewing && (
+        <Modal
+          title={t('users.userDetailsTitle')}
+          closeLabel={t('common.close')}
+          size="details"
+          onClose={() => setViewing(null)}
+        >
+          <dl className="grid grid-cols-1 gap-x-4 gap-y-3 text-sm sm:grid-cols-[140px_1fr]">
+            <dt className="text-slate-500">{t('auth.fullName')}</dt>
+            <dd className="text-slate-900">{viewing.fullName}</dd>
+
+            <dt className="text-slate-500">{t('auth.email')}</dt>
+            <dd className="text-slate-900">{viewing.email ?? '—'}</dd>
+
+            <dt className="text-slate-500">{t('users.phoneNumber')}</dt>
+            <dd className="text-slate-900">{viewing.phoneNumber ?? '—'}</dd>
+
+            <dt className="text-slate-500">{t('users.employeeCode')}</dt>
+            <dd className="text-slate-900">{viewing.employeeCode ?? '—'}</dd>
+
+            <dt className="text-slate-500">{t('users.loginRole')}</dt>
+            <dd className="text-slate-900">
+              {viewing.roles.map(roleLabel).join(', ') || '—'}
+            </dd>
+
+            <dt className="text-slate-500">{t('users.workRoles')}</dt>
+            <dd className="text-slate-900">
+              {(viewing.workRoles ?? [])
+                .map((role) => workRoleLabels[role])
+                .filter(Boolean)
+                .join(', ') || '—'}
+            </dd>
+
+            <dt className="text-slate-500">{t('crud.active')}</dt>
+            <dd>
+              <span
+                className={`status-pill ${viewing.isActive ? 'status-pill--approved' : 'status-pill--rejected'}`}
+              >
+                {viewing.isActive ? t('crud.yes') : t('crud.no')}
+              </span>
+            </dd>
+          </dl>
+        </Modal>
+      )}
     </div>
   )
 }

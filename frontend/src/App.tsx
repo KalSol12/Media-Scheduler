@@ -7,13 +7,13 @@ import ApprovalsPage from './pages/ApprovalsPage'
 import AuditPage from './pages/AuditPage'
 import CalendarPage from './pages/CalendarPage'
 import DaySchedulePage from './pages/DaySchedulePage'
-import EmployeesPage from './pages/EmployeesPage'
 import LocationsPage from './pages/LocationsPage'
 import LoginPage from './pages/LoginPage'
 import PrintSchedulePage from './pages/PrintSchedulePage'
 import ProgramsPage from './pages/ProgramsPage'
 import SchedulesPage from './pages/SchedulesPage'
 import UsersPage from './pages/UsersPage'
+import { PersonnelRole } from './api/types'
 
 type NavIconName =
   | 'schedules'
@@ -21,7 +21,6 @@ type NavIconName =
   | 'approvals'
   | 'programs'
   | 'locations'
-  | 'employees'
   | 'users'
   | 'audit'
 
@@ -76,14 +75,6 @@ function NavIcon({ name }: { name: NavIconName }) {
           <circle cx="12" cy="10.5" r="2.2" />
         </svg>
       )
-    case 'employees':
-      return (
-        <svg {...props}>
-          <circle cx="9" cy="8.5" r="3.2" />
-          <path d="M3.5 19c.6-2.9 2.9-4.5 5.5-4.5s4.9 1.6 5.5 4.5" />
-          <path d="M16.5 6.5a2.6 2.6 0 0 1 0 5M17.5 14.8c1.9.5 3.3 1.9 3.7 4.2" />
-        </svg>
-      )
     case 'users':
       return (
         <svg {...props}>
@@ -108,7 +99,7 @@ function RequireAuth({ children }: { children: ReactNode }) {
   if (loading)
     return (
       <div className="app-loading-screen" role="status">
-        <span className="app-loading-mark">MS</span>
+        <span className="app-loading-mark"><img src="/mk-logo.png" alt="" /></span>
         <span>{t('common.loading')}</span>
       </div>
     )
@@ -291,7 +282,6 @@ function Shell() {
       { to: '/approvals', label: t('nav.approvals'), icon: 'approvals' },
       { to: '/programs', label: t('nav.programs'), icon: 'programs' },
       { to: '/locations', label: t('nav.locations'), icon: 'locations' },
-      { to: '/employees', label: t('nav.employees'), icon: 'employees' },
       { to: '/users', label: t('nav.users'), icon: 'users' },
       { to: '/audit', label: t('nav.audit'), icon: 'audit' },
     ]
@@ -316,13 +306,24 @@ function Shell() {
     .join('')
     .toUpperCase()
 
-  const roleBadge = isAdmin
+  const loginRoleBadge = isAdmin
     ? t('common.admin')
     : user?.roles.includes('Manager')
       ? t('roles.manager')
       : user?.roles.includes('AssistantManager')
         ? t('roles.assistantManager')
         : t('common.teamMember')
+  const workRoleLabels: Record<number, string> = {
+    [PersonnelRole.Reporter]: t('roles.reporter'),
+    [PersonnelRole.Cameraman]: t('roles.cameraman'),
+    [PersonnelRole.Director]: t('roles.director'),
+  }
+  const roleBadge = [
+    loginRoleBadge,
+    ...(user?.workRoles ?? [])
+      .map((role) => workRoleLabels[role])
+      .filter((role): role is string => Boolean(role)),
+  ].join(' · ')
 
   const showCollapsedTooltip = (el: HTMLElement, label: string) => {
     if (sidebarOpen || accountOpen || !window.matchMedia('(min-width: 1024px)').matches) return
@@ -401,7 +402,7 @@ function Shell() {
         aria-label={t('common.appName')}
       >
         <div className="app-brand">
-          <span className="app-brand-mark">MS</span>
+          <span className="app-brand-mark"><img src="/mk-logo.png" alt="" /></span>
           <span className="app-brand-name">{t('common.appName')}</span>
           <button
             type="button"
@@ -412,7 +413,7 @@ function Shell() {
             aria-label={t('common.openSidebar')}
             title={t('common.openSidebar')}
           >
-            <span className="expand-mark-text">MS</span>
+            <span className="expand-mark-text"><img src="/mk-logo.png" alt="" /></span>
             <span className="expand-mark-icon">
               <PanelLeftSvg arrow="right" />
             </span>
@@ -564,7 +565,7 @@ function Shell() {
               </span>
             </button>
             <div className="app-mobile-brand">
-              <span className="app-brand-mark">MS</span>
+              <span className="app-brand-mark"><img src="/mk-logo.png" alt="" /></span>
               <span className="app-brand-name">{t('common.appName')}</span>
               <span className="app-mobile-page-sep" aria-hidden="true">/</span>
               <strong className="app-mobile-page">{pageTitle}</strong>
@@ -616,11 +617,7 @@ function Shell() {
             />
             <Route
               path="/employees"
-              element={
-                <RequireAuth>
-                  <EmployeesPage />
-                </RequireAuth>
-              }
+              element={<Navigate to="/users" replace />}
             />
             <Route
               path="/users"
@@ -632,7 +629,7 @@ function Shell() {
             />
             <Route
               path="/role-assignments"
-              element={<Navigate to="/employees" replace />}
+              element={<Navigate to="/users" replace />}
             />
             <Route
               path="/calendar"

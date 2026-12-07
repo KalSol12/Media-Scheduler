@@ -1,11 +1,7 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   createSchedule,
-  getEmployees,
-  getLocations,
-  getPrograms,
-  getRoleAssignments,
   updateSchedule,
 } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
@@ -26,7 +22,7 @@ import {
   type EcDate,
   type EcTime,
 } from '../utils/ethiopian'
-import { EcDatePicker, EcTimePicker, FilterDropdown, MultiSelectDropdown, selectCls } from './schedulePickers'
+import { EcDatePicker, EcTimePicker, FilterDropdown, MultiSelectDropdown } from './schedulePickers'
 
 interface ScheduleFormState {
   programId: string
@@ -40,6 +36,13 @@ interface ScheduleFormState {
   reporters: string[]
   cameramen: string[]
   directors: string[]
+}
+
+export interface ScheduleFormOptions {
+  programs: MediaProgram[]
+  locations: Location[]
+  roleAssignments: EmployeeRoleAssignment[]
+  employees: Employee[]
 }
 
 const formFromSchedule = (s: DailyScheduleEntryDto): ScheduleFormState => {
@@ -84,12 +87,14 @@ export default function ScheduleForm({
   lockEcDate,
   showCameramen = false,
   initial,
+  options,
   onSaved,
   onCancel,
 }: {
   lockEcDate?: EcDate
   showCameramen?: boolean
   initial?: DailyScheduleEntryDto
+  options: ScheduleFormOptions
   onSaved: () => void | Promise<void>
   onCancel: () => void
 }) {
@@ -97,34 +102,12 @@ export default function ScheduleForm({
   const monthNames = t('calendar.months', { returnObjects: true }) as string[]
   const { user } = useAuth()
   const editingId = initial?.id ?? null
-
-  const [programs, setPrograms] = useState<MediaProgram[]>([])
-  const [locations, setLocations] = useState<Location[]>([])
-  const [roleAssignments, setRoleAssignments] = useState<
-    EmployeeRoleAssignment[]
-  >([])
-  const [employees, setEmployees] = useState<Employee[]>([])
+  const { programs, locations, roleAssignments, employees } = options
   const [form, setForm] = useState<ScheduleFormState>(() =>
     initial ? formFromSchedule(initial) : emptyForm(lockEcDate),
   )
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    Promise.all([
-      getPrograms(),
-      getLocations(),
-      getRoleAssignments(),
-      getEmployees(),
-    ])
-      .then(([p, l, ra, e]) => {
-        setPrograms(p)
-        setLocations(l)
-        setRoleAssignments(ra)
-        setEmployees(e)
-      })
-      .catch(() => setError(t('common.loadFailed')))
-  }, [t])
 
   // Employees eligible for each role: active employee + active role assignment
   const eligibleFor = (role: PersonnelRole) =>
@@ -241,30 +224,7 @@ export default function ScheduleForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="schedule-form surface-card">
-      <div className="schedule-form-heading">
-        <div className="schedule-form-title-wrap">
-          <span className="schedule-form-mark" aria-hidden="true">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-              <rect x="3.5" y="5" width="17" height="15.5" rx="3" stroke="currentColor" strokeWidth="1.7" />
-              <path d="M8 3.5v3M16 3.5v3M3.5 9.5h17M8 13h3m-3 3h5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-            </svg>
-          </span>
-          <div>
-          <p className="page-eyebrow">{t('common.appName')}</p>
-          <h2>{initial ? t('schedules.editSchedule') : t('schedules.newSchedule')}</h2>
-          <p className="schedule-form-description">{t('schedules.formDescription')}</p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="schedule-form-close"
-          aria-label={t('common.close')}
-        >
-          ×
-        </button>
-      </div>
+    <form onSubmit={handleSubmit} className="schedule-form">
       <section className="schedule-form-section schedule-form-details">
         <div className="schedule-form-section-heading">
           <div className="schedule-form-section-title"><span className="schedule-form-section-number">01</span><span>{t('schedules.detailsSection')}</span></div>
@@ -364,6 +324,7 @@ export default function ScheduleForm({
             onChange={(v) => setForm({ ...form, reporters: v })}
             placeholder={t('schedules.selectPlaceholder')}
             emptyText={t('schedules.noReportersAvailable')}
+            clearLabel={t('approvals.clearSelection')}
           />
           <span className="block text-xs text-gray-400 mt-1">
             {multiSelectValue(form.reporters)}
@@ -381,6 +342,7 @@ export default function ScheduleForm({
                 onChange={(v) => setForm({ ...form, cameramen: v })}
                 placeholder={t('schedules.selectPlaceholder')}
                 emptyText={t('schedules.noCameramenAvailable')}
+                clearLabel={t('approvals.clearSelection')}
               />
               <span className="block text-xs text-gray-400 mt-1">
                 {multiSelectValue(form.cameramen)}
@@ -396,6 +358,7 @@ export default function ScheduleForm({
                 onChange={(v) => setForm({ ...form, directors: v })}
                 placeholder={t('schedules.selectPlaceholder')}
                 emptyText={t('schedules.noDirectorsAvailable')}
+                clearLabel={t('approvals.clearSelection')}
               />
               <span className="block text-xs text-gray-400 mt-1">
                 {multiSelectValue(form.directors)}

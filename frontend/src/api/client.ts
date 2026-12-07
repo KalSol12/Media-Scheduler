@@ -143,6 +143,7 @@ export interface AuthUser {
   email: string | null
   fullName: string
   employeeId: number | null
+  workRoles?: number[]
   roles: string[]
 }
 export interface LoginResponse {
@@ -194,6 +195,14 @@ export interface CreateUserResponse {
 }
 export const getUsers = () => get<AppUser[]>('/users')
 export const getUserRoles = () => get<string[]>('/users/roles')
+export const getUnlinkedEmployees = () =>
+  get<Employee[]>('/users/unlinked-employees')
+export interface EmployeeLinkIssue {
+  employeeId: number
+  emails: (string | null)[]
+}
+export const getEmployeeLinkIssues = () =>
+  get<EmployeeLinkIssue[]>('/users/link-issues')
 export const createUser = (data: CreateUserPayload) =>
   post<CreateUserResponse>('/users', data)
 export const updateUser = (id: string, data: UpdateUserPayload) =>

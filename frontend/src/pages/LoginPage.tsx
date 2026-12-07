@@ -42,10 +42,19 @@ export default function LoginPage() {
           <div aria-hidden="true" className="absolute -right-24 top-20 h-72 w-72 rounded-full border border-white/10" />
           <div aria-hidden="true" className="absolute -right-12 top-32 h-48 w-48 rounded-full border border-white/10" />
           <div className="relative flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/10 text-sm font-bold ring-1 ring-white/20">
-              MS
-            </span>
+            <img
+              src="/mk-logo.png"
+              alt=""
+              className="h-11 w-11 rounded-full bg-white object-contain p-0.5 ring-1 ring-white/20"
+            />
             <span className="font-semibold tracking-tight">{t('common.appName')}</span>
+          </div>
+          <div className="relative flex flex-1 items-center justify-center py-6">
+            <img
+              src="/mk-media-logo.png"
+              alt=""
+              className="max-h-[12rem] w-auto max-w-full object-contain"
+            />
           </div>
           <div className="relative max-w-xs">
             <div className="mb-5 h-1 w-12 rounded-full bg-indigo-400" />
@@ -53,7 +62,7 @@ export default function LoginPage() {
               {t('auth.loginTitle')}
             </h2>
           </div>
-          <div className="relative flex items-center gap-2 text-xs text-indigo-200/80">
+          <div className="relative flex items-center gap-2 pt-6 text-xs text-indigo-200/80">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
             {t('common.appName')}
           </div>
@@ -61,11 +70,13 @@ export default function LoginPage() {
 
         <section className="flex items-center px-6 py-8 sm:px-10 sm:py-10 lg:px-12">
           <form onSubmit={handleSubmit} className="w-full space-y-5">
-            <div className="mb-6 flex items-center gap-3 md:hidden">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-sm font-bold text-white">
-                MS
-              </span>
-              <span className="font-semibold tracking-tight text-slate-900">
+            <div className="flex flex-col items-center gap-2 md:hidden">
+              <img
+                src="/mk-media-logo.png"
+                alt=""
+                className="h-28 w-auto max-w-[10rem] object-contain"
+              />
+              <span className="text-sm font-semibold tracking-tight text-slate-900">
                 {t('common.appName')}
               </span>
             </div>

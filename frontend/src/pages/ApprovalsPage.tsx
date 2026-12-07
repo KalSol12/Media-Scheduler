@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   createApproval,
@@ -79,6 +79,8 @@ export default function ApprovalsPage() {
     EmployeeRoleAssignment[]
   >([])
   const [loading, setLoading] = useState(true)
+  const refreshSequence = useRef(0)
+  const inFlightAssignments = useRef(new Set<string>())
   const [error, setError] = useState<string | null>(null)
   const [decisions, setDecisions] = useState<
     Record<number, { decision: string; comments: string }>
@@ -91,7 +93,9 @@ export default function ApprovalsPage() {
   const [dirSelections, setDirSelections] = useState<
     Record<number, string[]>
   >({})
-  const [assigningId, setAssigningId] = useState<number | null>(null)
+  const [assigningKeys, setAssigningKeys] = useState<Record<string, boolean>>(
+    {},
+  )
   const [dateFilter, setDateFilter] = useState<EcDate | null>(null)
   const [view, setView] = useState<'pending' | 'decided'>('pending')
   const [assignErrors, setAssignErrors] = useState<Record<string, string>>(
@@ -99,6 +103,7 @@ export default function ApprovalsPage() {
   )
 
   const refresh = useCallback(async (silent = false) => {
+    const requestSequence = ++refreshSequence.current
     if (!silent) setLoading(true)
     try {
       const [all, e, ra] = await Promise.all([
@@ -106,6 +111,7 @@ export default function ApprovalsPage() {
         getEmployees(),
         getRoleAssignments(),
       ])
+      if (requestSequence !== refreshSequence.current) return
       // Show the full submission history (everything except drafts),
       // grouped by date — pending rows stay actionable, decided rows
       // are shown read-only so approved/rejected items don't vanish.
@@ -134,9 +140,13 @@ export default function ApprovalsPage() {
         ),
       )
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load')
+      if (requestSequence === refreshSequence.current) {
+        setError(err instanceof Error ? err.message : 'Failed to load')
+      }
     } finally {
-      if (!silent) setLoading(false)
+      if (!silent && requestSequence === refreshSequence.current) {
+        setLoading(false)
+      }
     }
   }, [])
 
@@ -226,10 +236,14 @@ export default function ApprovalsPage() {
     desired: string[],
   ) => {
     const errKey = `${s.id}:${role}`
-    setAssigningId(s.id)
+    if (inFlightAssignments.current.has(errKey)) return
+    inFlightAssignments.current.add(errKey)
+    setAssigningKeys((prev) => ({ ...prev, [errKey]: true }))
     setAssignErrors((prev) => ({ ...prev, [errKey]: '' }))
     try {
-      const current = s.personnel.filter((p) => p.role === role)
+      const currentSchedule =
+        pending.find((entry) => entry.id === s.id) ?? s
+      const current = currentSchedule.personnel.filter((p) => p.role === role)
       const desiredIds = new Set(desired.map(Number))
       const currentIds = new Set(current.map((p) => p.employeeId))
 
@@ -248,14 +262,11 @@ export default function ApprovalsPage() {
             r.isActive,
         )
         if (!ra) {
-          setAssignErrors((prev) => ({
-            ...prev,
-            [errKey]:
-              role === PersonnelRole.Director
-                ? t('approvals.noActiveDirectorRole')
-                : t('approvals.noActiveCameramanRole'),
-          }))
-          return
+          throw new Error(
+            role === PersonnelRole.Director
+              ? t('approvals.noActiveDirectorRole')
+              : t('approvals.noActiveCameramanRole'),
+          )
         }
         await createSchedulePersonnel({
           scheduleId: s.id,
@@ -268,9 +279,56 @@ export default function ApprovalsPage() {
         ...prev,
         [errKey]: err instanceof Error ? err.message : 'Assignment failed',
       }))
+      await refresh(true)
     } finally {
-      setAssigningId(null)
+      inFlightAssignments.current.delete(errKey)
+      setAssigningKeys((prev) => ({ ...prev, [errKey]: false }))
     }
+  }
+
+  const updateCrewOptimistically = (
+    schedule: DailyScheduleEntryDto,
+    role: PersonnelRole,
+    desired: string[],
+  ) => {
+    const desiredIds = new Set(desired.map(Number))
+    setPending((current) =>
+      current.map((entry) => {
+        if (entry.id !== schedule.id) return entry
+        const rolePersonnel = entry.personnel.filter(
+          (personnel) => personnel.role === role,
+        )
+        const keptPersonnel = entry.personnel.filter(
+          (personnel) =>
+            personnel.role !== role || desiredIds.has(personnel.employeeId),
+        )
+        const currentIds = new Set(
+          rolePersonnel.map((personnel) => personnel.employeeId),
+        )
+        const additions = desired
+          .map(Number)
+          .filter((employeeId) => !currentIds.has(employeeId))
+          .flatMap((employeeId) => {
+            const assignment = roleAssignments.find(
+              (item) =>
+                item.employeeId === employeeId &&
+                item.role === role &&
+                item.isActive,
+            )
+            const employee = employees.find((item) => item.id === employeeId)
+            if (!assignment || !employee) return []
+            return [{
+              id: -assignment.id,
+              scheduleId: entry.id,
+              employeeRoleAssignmentId: assignment.id,
+              employeeId,
+              role,
+              employeeName: employee.fullName,
+            }]
+          })
+        return { ...entry, personnel: [...keptPersonnel, ...additions] }
+      }),
+    )
   }
 
   const roleConfig: Record<
@@ -330,18 +388,17 @@ export default function ApprovalsPage() {
         <MultiSelectDropdown
           employees={cfg.eligible}
           selected={cfg.selections[s.id] ?? []}
-          disabled={assigningId === s.id}
+          disabled={Boolean(assigningKeys[errKey])}
           placeholder={cfg.placeholder}
           emptyText={cfg.emptyText}
-          onChange={async (v) => {
-            cfg.setSelections({
-              ...cfg.selections,
-              [s.id]: v,
-            })
-            await saveCrew(s, role, v)
+          clearLabel={t('approvals.clearSelection')}
+          onChange={(v) => {
+            cfg.setSelections((current) => ({ ...current, [s.id]: v }))
+            updateCrewOptimistically(s, role, v)
+            void saveCrew(s, role, v)
           }}
         />
-        {assigningId === s.id && (
+        {assigningKeys[errKey] && (
           <span className="text-xs text-slate-400">
             {t('common.saving')}
           </span>
@@ -482,7 +539,7 @@ export default function ApprovalsPage() {
         ) : visiblePending.length === 0 ? (
           <div className="surface-card mobile-card-empty">
             <div className="table-empty-state" role="status">
-              <span className="table-empty-mark" aria-hidden="true">MS</span>
+              <span className="table-empty-mark" aria-hidden="true"><img src="/mk-logo.png" alt="" /></span>
               <span>
                 {view === 'pending'
                   ? t('approvals.noPending')
@@ -595,7 +652,7 @@ export default function ApprovalsPage() {
               <tr>
                 <td colSpan={12}>
                   <div className="table-empty-state" role="status">
-                    <span className="table-empty-mark" aria-hidden="true">MS</span>
+                    <span className="table-empty-mark" aria-hidden="true"><img src="/mk-logo.png" alt="" /></span>
                     <span>
                       {view === 'pending'
                         ? t('approvals.noPending')

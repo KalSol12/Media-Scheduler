@@ -167,6 +167,16 @@
   transition: opacity 140ms ease, transform 140ms ease;
 }
 
+.app-sidebar-expand-btn .expand-mark-text img {
+  display: block;
+  width: 27px;
+  height: 27px;
+  object-fit: contain;
+  background: #fff;
+  border-radius: 50%;
+  padding: 1px;
+}
+
 .app-sidebar-expand-btn .expand-mark-icon {
   opacity: 0;
   transform: translateX(-2px);
@@ -198,12 +208,21 @@
   height: 39px;
   flex: 0 0 auto;
   color: white;
-  background: var(--app-accent);
-  border-radius: 13px;
+  background: transparent;
+  border-radius: 50%;
+  overflow: hidden;
   font-size: 12px;
   font-weight: 800;
   letter-spacing: -0.04em;
-  box-shadow: 0 7px 16px rgb(88 89 214 / 0.26);
+  box-shadow: 0 6px 16px rgb(15 23 42 / 0.18);
+}
+
+.app-brand-mark img,
+.app-loading-mark img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 .app-brand-name {
@@ -845,7 +864,7 @@
 .app-loading-mark {
   width: 46px;
   height: 46px;
-  border-radius: 15px;
+  border-radius: 50%;
 }
 
 .page-stack {
@@ -978,6 +997,66 @@
 
 .audit-filter .filter-dropdown {
   width: 100%;
+}
+
+/* Compact audit log layout */
+.audit-page {
+  gap: 14px;
+}
+
+.audit-page .page-heading {
+  gap: 12px;
+}
+
+.audit-page .page-eyebrow {
+  margin-bottom: 4px;
+  font-size: 9px;
+}
+
+.audit-page .page-heading h1 {
+  font-size: clamp(21px, 1.8vw, 26px);
+}
+
+.audit-page .audit-filter {
+  min-width: 180px;
+}
+
+.audit-page .mobile-data-card {
+  gap: 8px;
+  padding: 12px;
+}
+
+.audit-page .mobile-data-card-grid {
+  gap: 6px 12px;
+}
+
+.audit-page .data-table {
+  min-width: 680px;
+}
+
+.audit-page .data-table th {
+  padding: 9px 12px;
+}
+
+.audit-page .data-table td {
+  padding: 9px 12px;
+  line-height: 1.4;
+}
+
+.audit-page .audit-time-cell {
+  white-space: nowrap;
+}
+
+.audit-page .audit-entity-cell {
+  color: var(--app-ink);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.audit-page .audit-empty-cell {
+  padding: 18px 12px;
+  color: var(--app-muted);
+  text-align: center;
 }
 
 .filter-chip {
@@ -3854,6 +3933,76 @@
   box-shadow: 0 26px 80px rgb(12 20 34 / 0.25);
 }
 
+.approval-multiselect-menu {
+  z-index: 100;
+  padding: 6px;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.approval-multiselect-clear {
+  display: block;
+  width: 100%;
+  min-height: 34px;
+  padding: 7px 10px;
+  color: var(--app-accent);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  background: white;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.approval-multiselect-clear:hover:not(:disabled) {
+  background: var(--app-accent-soft);
+}
+
+.approval-multiselect-clear:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.app-modal {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: calc(100dvh - 2rem);
+  overflow: hidden;
+  background: white;
+}
+
+.app-modal--details {
+  max-width: 36rem;
+}
+
+.app-modal--form {
+  max-width: 60rem;
+}
+
+.app-modal-header {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 24px;
+  border-bottom: 1px solid var(--app-line);
+}
+
+.app-modal-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 24px;
+}
+
+.app-modal-body .crud-form,
+.app-modal-body .schedule-form {
+  padding: 0;
+}
+
 .app-main .text-slate-500,
 .app-main .text-gray-500 {
   color: var(--app-muted);
@@ -3889,10 +4038,18 @@
   width: 34px;
   height: 34px;
   color: #6a6bd2;
-  background: #f0f0ff;
-  border-radius: 12px;
+  background: transparent;
+  border-radius: 50%;
+  overflow: hidden;
   font-size: 10px;
   font-weight: 800;
+}
+
+.table-empty-mark img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 .calendar-loading {

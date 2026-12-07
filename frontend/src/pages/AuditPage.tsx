@@ -55,7 +55,7 @@ export default function AuditPage() {
         ) : logs.length === 0 ? (
           <div className="surface-card mobile-card-empty">
             <div className="table-empty-state" role="status">
-              <span className="table-empty-mark" aria-hidden="true">MS</span>
+              <span className="table-empty-mark" aria-hidden="true"><img src="/mk-logo.png" alt="" /></span>
               <span>{t('audit.noEntries')}</span>
             </div>
           </div>
@@ -88,19 +88,19 @@ export default function AuditPage() {
 
       <div className="surface-card table-scroll desktop-table-wrap">
         <table className="data-table">
-          <thead className="bg-slate-50 border-b border-slate-200">
+          <thead>
             <tr>
-              <th className="text-left px-3 py-2 font-medium text-slate-600">{t('audit.time')}</th>
-              <th className="text-left px-3 py-2 font-medium text-slate-600">{t('audit.entity')}</th>
-              <th className="text-left px-3 py-2 font-medium text-slate-600">{t('audit.action')}</th>
-              <th className="text-left px-3 py-2 font-medium text-slate-600">{t('audit.performedBy')}</th>
-              <th className="text-left px-3 py-2 font-medium text-slate-600">{t('audit.details')}</th>
+              <th>{t('audit.time')}</th>
+              <th>{t('audit.entity')}</th>
+              <th>{t('audit.action')}</th>
+              <th>{t('audit.performedBy')}</th>
+              <th>{t('audit.details')}</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={5} className="px-4 py-6 text-center text-slate-500">
+                <td colSpan={5} className="audit-empty-cell">
                   {t('common.loading')}
                 </td>
               </tr>
@@ -108,23 +108,23 @@ export default function AuditPage() {
               <tr>
                 <td colSpan={5}>
                   <div className="table-empty-state" role="status">
-                    <span className="table-empty-mark" aria-hidden="true">MS</span>
+                    <span className="table-empty-mark" aria-hidden="true"><img src="/mk-logo.png" alt="" /></span>
                     <span>{t('audit.noEntries')}</span>
                   </div>
                 </td>
               </tr>
             ) : (
               logs.map((l) => (
-                <tr key={l.id} className="border-b border-gray-100">
-                  <td className="px-3 py-2 text-slate-800 whitespace-nowrap">
+                <tr key={l.id}>
+                  <td className="audit-time-cell">
                     {new Date(l.performedAt).toLocaleString()}
                   </td>
-                  <td className="px-3 py-2 text-slate-800">
+                  <td className="audit-entity-cell">
                     {l.entityType} #{l.entityId}
                   </td>
-                  <td className="px-3 py-2 text-slate-800">{l.action}</td>
-                  <td className="px-3 py-2 text-slate-800">{l.performedBy}</td>
-                  <td className="px-3 py-2 text-slate-800">{l.details ?? '—'}</td>
+                  <td>{l.action}</td>
+                  <td>{l.performedBy}</td>
+                  <td>{l.details ?? '—'}</td>
                 </tr>
               ))
             )}

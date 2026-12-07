@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from 'react'
 import { getMe, getToken, login as apiLogin, setToken, type AuthUser } from '../api/client'
+import { PersonnelRole } from '../api/types'
 
 interface AuthState {
   user: AuthUser | null
@@ -52,15 +53,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null)
   }, [])
 
+  const isAdmin = user?.roles.includes('Admin') ?? false
+  const hasCrewViewRole =
+    (user?.workRoles ?? []).some(
+      (role) =>
+        role === PersonnelRole.Cameraman || role === PersonnelRole.Director,
+    )
+
   return (
     <AuthContext.Provider
       value={{
         user,
         loading,
-        isAdmin: user?.roles.includes('Admin') ?? false,
+        isAdmin,
         isViewOnly:
-          !(user?.roles.includes('Admin') ?? false) &&
-          ((user?.roles.includes('Manager') ?? false) ||
+          !isAdmin &&
+          (hasCrewViewRole ||
+            (user?.roles.includes('Manager') ?? false) ||
             (user?.roles.includes('AssistantManager') ?? false)),
         login,
         logout,

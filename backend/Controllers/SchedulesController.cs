@@ -19,6 +19,8 @@ public class SchedulesController : ControllerBase
     private readonly ConflictDetectionService _conflictDetection;
     private readonly UserManager<ApplicationUser> _userManager;
     private int? _crewEmployeeId;
+    private IReadOnlyCollection<PersonnelRole> _crewWorkRoles
+        = Array.Empty<PersonnelRole>();
     private bool _crewResolved;
 
     public SchedulesController(
@@ -39,12 +41,19 @@ public class SchedulesController : ControllerBase
     private bool IsAdmin => User.IsInRole("Admin");
 
     // Manager and AssistantManager can view everything but change nothing.
-    private bool IsViewOnly =>
+    private bool IsManagerViewOnly =>
         !IsAdmin
         && (User.IsInRole("Manager") || User.IsInRole("AssistantManager"));
 
+    private async Task<bool> IsViewOnlyAsync()
+    {
+        if (IsAdmin) return false;
+        if (IsManagerViewOnly) return true;
+        return await CrewEmployeeIdAsync() != null;
+    }
+
     // Users whose linked Employee record holds an active Cameraman or
-    // Director assignment only see schedules they own or are assigned to.
+    // Director assignment only see schedules they are assigned to.
     // Returns the restricting EmployeeId, or null when unrestricted.
     private async Task<int?> CrewEmployeeIdAsync()
     {
@@ -54,26 +63,32 @@ public class SchedulesController : ControllerBase
         if (userId == null) return null;
         var user = await _userManager.FindByIdAsync(userId);
         if (user?.EmployeeId == null) return null;
-        var restricted = await _context.EmployeeRoleAssignments.AnyAsync(r =>
-            r.EmployeeId == user.EmployeeId.Value && r.IsActive
-            && (r.Role == PersonnelRole.Cameraman
-                || r.Role == PersonnelRole.Director));
-        _crewEmployeeId = restricted ? user.EmployeeId : null;
+        var workRoles = await _context.EmployeeRoleAssignments
+            .Where(r =>
+                r.EmployeeId == user.EmployeeId.Value
+                && r.IsActive
+                && (r.Role == PersonnelRole.Cameraman
+                    || r.Role == PersonnelRole.Director))
+            .Select(r => r.Role)
+            .ToListAsync();
+        if (!ScheduleVisibilityPolicy.HasCrewReadOnlyRole(workRoles))
+            return null;
+
+        _crewWorkRoles = workRoles;
+        _crewEmployeeId = user.EmployeeId;
         return _crewEmployeeId;
     }
 
     private async Task<IQueryable<DailyScheduleEntry>> VisibleEntriesAsync()
     {
         var query = _context.DailyScheduleEntries.AsQueryable();
-        if (IsAdmin || IsViewOnly) return query;
+        if (IsAdmin || IsManagerViewOnly) return query;
         var employeeId = await CrewEmployeeIdAsync();
         if (employeeId == null) return query;
-        var userId = CurrentUserId;
-        return query.Where(s =>
-            s.OwnerUserId == userId
-            || s.Personnel.Any(sp =>
-                sp.EmployeeRoleAssignment != null
-                && sp.EmployeeRoleAssignment.EmployeeId == employeeId.Value));
+        return ScheduleVisibilityPolicy.AssignedToCrew(
+            query,
+            employeeId.Value,
+            _crewWorkRoles);
     }
 
     // Only the owner (or an admin) may modify a entry, and only while it is
@@ -222,20 +237,21 @@ public class SchedulesController : ControllerBase
         });
 
     // GET: api/schedules
-    // All schedules are visible read-only to every authenticated user,
-    // including other employees' Drafts. Write permissions are enforced
-    // per-endpoint (owner-or-admin, Draft-only edits).
+    // Crew members with Cameraman/Director work roles only see entries they
+    // are assigned to. Other authenticated users can view all schedules.
     [HttpGet]
     public async Task<ActionResult<IEnumerable<ScheduleDto>>> GetSchedules()
         => Ok(await ProjectToDto(await VisibleEntriesAsync()).ToListAsync());
 
-    // GET: api/schedules/my — schedules created by the current user
+    // GET: api/schedules/my — schedules created by the current user, limited
+    // to crew-visible entries when the current user has a crew work role.
     [HttpGet("my")]
     public async Task<ActionResult<IEnumerable<ScheduleDto>>> GetMySchedules()
     {
         var userId = CurrentUserId;
         if (userId == null) return Unauthorized();
-        return Ok(await ProjectToDto(_context.DailyScheduleEntries
+        var visibleEntries = await VisibleEntriesAsync();
+        return Ok(await ProjectToDto(visibleEntries
                 .Where(s => s.OwnerUserId == userId))
             .ToListAsync());
     }
@@ -254,7 +270,7 @@ public class SchedulesController : ControllerBase
     [HttpPost]
     public async Task<ActionResult<ScheduleDto>> CreateSchedule(DailyScheduleEntry entry)
     {
-        if (IsViewOnly) return Forbid();
+        if (await IsViewOnlyAsync()) return Forbid();
 
         // Conflict detection before save
         var conflicts = await _conflictDetection.DetectConflictsAsync(entry);
@@ -332,7 +348,7 @@ public class SchedulesController : ControllerBase
     public async Task<IActionResult> UpdateSchedule(int id, DailyScheduleEntry entry)
     {
         if (id != entry.Id) return BadRequest();
-        if (IsViewOnly) return Forbid();
+        if (await IsViewOnlyAsync()) return Forbid();
 
         var existing = await _context.DailyScheduleEntries.FindAsync(id);
         if (existing == null) return NotFound();
@@ -469,7 +485,7 @@ public class SchedulesController : ControllerBase
     [HttpPost("{id}/submit")]
     public async Task<IActionResult> SubmitSchedule(int id, [FromBody] StatusCommentRequest? request)
     {
-        if (IsViewOnly) return Forbid();
+        if (await IsViewOnlyAsync()) return Forbid();
         var entry = await _context.DailyScheduleEntries
             .Include(s => s.Personnel)
             .FirstOrDefaultAsync(s => s.Id == id);
@@ -508,7 +524,7 @@ public class SchedulesController : ControllerBase
     [HttpPost("{id}/withdraw")]
     public async Task<IActionResult> WithdrawSchedule(int id, [FromBody] StatusCommentRequest? request)
     {
-        if (IsViewOnly) return Forbid();
+        if (await IsViewOnlyAsync()) return Forbid();
         var entry = await _context.DailyScheduleEntries.FindAsync(id);
         if (entry == null) return NotFound();
         if (!IsOwnerOrAdmin(entry, CurrentUserId, IsAdmin))
@@ -531,7 +547,7 @@ public class SchedulesController : ControllerBase
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteSchedule(int id)
     {
-        if (IsViewOnly) return Forbid();
+        if (await IsViewOnlyAsync()) return Forbid();
         var entry = await _context.DailyScheduleEntries.FindAsync(id);
         if (entry == null) return NotFound();
         // Draft/ChangesRequested-only for owners; admins may delete any status

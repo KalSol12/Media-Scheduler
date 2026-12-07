@@ -80,6 +80,11 @@ export default function PrintSchedulePage() {
       </div>
 
       <div className="text-center mb-6">
+        <img
+          src="/mk-logo.png"
+          alt=""
+          className="mx-auto mb-2 h-16 w-16 object-contain"
+        />
         <h1 className="text-xl font-bold text-slate-900">
           {t('pages.printSchedule')}
         </h1>

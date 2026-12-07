@@ -3,12 +3,17 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   deleteSchedule,
+  getEmployees,
+  getLocations,
+  getPrograms,
+  getRoleAssignments,
   getSchedulesByDate,
   submitSchedule,
   withdrawSchedule,
 } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { cameramanNames, directorNames, reporterNames } from '../utils/personnel'
+import Modal from '../components/Modal'
 import {
   ecLabel,
   ecWeekdayIndex,
@@ -18,7 +23,9 @@ import {
 } from '../utils/ethiopian'
 import ScheduleActionsSelect from '../components/ScheduleActionsSelect'
 import ScheduleDetailsModal from '../components/ScheduleDetailsModal'
-import ScheduleForm from '../components/ScheduleForm'
+import ScheduleForm, {
+  type ScheduleFormOptions,
+} from '../components/ScheduleForm'
 import {
   FilterDropdown,
   StatusFilterIcon,
@@ -71,6 +78,11 @@ export default function DaySchedulePage() {
   } | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [formOptions, setFormOptions] = useState<ScheduleFormOptions | null>(
+    null,
+  )
+  const [formOptionsLoading, setFormOptionsLoading] = useState(false)
+  const [formOptionsError, setFormOptionsError] = useState<string | null>(null)
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState<DailyScheduleEntryDto | null>(null)
   const [viewing, setViewing] = useState<DailyScheduleEntryDto | null>(null)
@@ -93,9 +105,34 @@ export default function DaySchedulePage() {
     }
   }, [day?.year, day?.month, day?.day])
 
+  const loadFormOptions = useCallback(async () => {
+    setFormOptionsLoading(true)
+    setFormOptionsError(null)
+    try {
+      const [programs, locations, roleAssignments, employees] =
+        await Promise.all([
+          getPrograms(),
+          getLocations(),
+          getRoleAssignments(),
+          getEmployees(),
+        ])
+      setFormOptions({ programs, locations, roleAssignments, employees })
+    } catch (err) {
+      setFormOptionsError(
+        err instanceof Error ? err.message : t('common.loadFailed'),
+      )
+    } finally {
+      setFormOptionsLoading(false)
+    }
+  }, [t])
+
   useEffect(() => {
     void refresh()
   }, [refresh])
+
+  useEffect(() => {
+    if (!isViewOnly) void loadFormOptions()
+  }, [isViewOnly, loadFormOptions])
 
   const closeForm = () => {
     setShowForm(false)
@@ -295,16 +332,43 @@ export default function DaySchedulePage() {
       {error && <div role="alert" className="app-alert app-alert--error">{error}</div>}
 
       {showForm && (
-        <ScheduleForm
-          lockEcDate={day}
-          showCameramen={isAdmin}
-          initial={editing ?? undefined}
-          onSaved={async () => {
-            closeForm()
-            await refresh()
-          }}
-          onCancel={closeForm}
-        />
+        <Modal
+          title={editing ? t('schedules.editSchedule') : t('schedules.newSchedule')}
+          closeLabel={t('common.close')}
+          size="form"
+          onClose={closeForm}
+        >
+          {formOptions ? (
+            <ScheduleForm
+              lockEcDate={day}
+              showCameramen={isAdmin}
+              initial={editing ?? undefined}
+              options={formOptions}
+              onSaved={async () => {
+                closeForm()
+                await refresh()
+              }}
+              onCancel={closeForm}
+            />
+          ) : formOptionsLoading ? (
+            <div className="py-4 text-sm text-slate-500" role="status">
+              {t('common.loading')}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div role="alert" className="app-alert app-alert--error">
+                {formOptionsError ?? t('common.loadFailed')}
+              </div>
+              <button
+                type="button"
+                onClick={() => void loadFormOptions()}
+                className="app-button app-button--secondary"
+              >
+                {t('common.retry')}
+              </button>
+            </div>
+          )}
+        </Modal>
       )}
 
       {commentTarget && (
@@ -335,7 +399,7 @@ export default function DaySchedulePage() {
         ) : daySchedules.length === 0 ? (
           <div className="surface-card mobile-card-empty">
             <div className="table-empty-state" role="status">
-              <span className="table-empty-mark" aria-hidden="true">MS</span>
+              <span className="table-empty-mark" aria-hidden="true"><img src="/mk-logo.png" alt="" /></span>
               <span>{t('schedules.noSchedules')}</span>
             </div>
           </div>
@@ -442,7 +506,7 @@ export default function DaySchedulePage() {
               <tr>
                 <td colSpan={10}>
                   <div className="table-empty-state" role="status">
-                    <span className="table-empty-mark" aria-hidden="true">MS</span>
+                    <span className="table-empty-mark" aria-hidden="true"><img src="/mk-logo.png" alt="" /></span>
                     <span>{t('schedules.noSchedules')}</span>
                   </div>
                 </td>

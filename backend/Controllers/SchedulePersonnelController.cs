@@ -9,6 +9,7 @@ using MediaScheduler.Api.Data;
 using MediaScheduler.Api.Models;
 using MediaScheduler.Api.Services;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using System.Security.Claims;
 
 namespace MediaScheduler.Api.Controllers
@@ -20,17 +21,48 @@ namespace MediaScheduler.Api.Controllers
     {
         private readonly ApplicationDbContext _context;
         private readonly ConflictDetectionService _conflictDetection;
+        private readonly UserManager<ApplicationUser> _userManager;
 
-        public DailyScheduleEntryPersonnelController(ApplicationDbContext context, ConflictDetectionService conflictDetection)
+        public DailyScheduleEntryPersonnelController(
+            ApplicationDbContext context,
+            ConflictDetectionService conflictDetection,
+            UserManager<ApplicationUser> userManager)
         {
             _context = context;
             _conflictDetection = conflictDetection;
+            _userManager = userManager;
         }
 
         private string? CurrentUserId =>
             User.FindFirstValue(ClaimTypes.NameIdentifier);
 
         private bool IsAdmin => User.IsInRole("Admin");
+
+        private async Task<bool> IsViewOnlyAsync()
+        {
+            if (IsAdmin) return false;
+            if (User.IsInRole("Manager") || User.IsInRole("AssistantManager"))
+                return true;
+
+            var userId = CurrentUserId;
+            if (userId == null) return false;
+
+            var employeeId = await _userManager.Users
+                .Where(user => user.Id == userId)
+                .Select(user => user.EmployeeId)
+                .SingleOrDefaultAsync();
+            if (employeeId == null) return false;
+
+            var workRoles = await _context.EmployeeRoleAssignments
+                .Where(assignment =>
+                    assignment.EmployeeId == employeeId.Value
+                    && assignment.IsActive
+                    && (assignment.Role == PersonnelRole.Cameraman
+                        || assignment.Role == PersonnelRole.Director))
+                .Select(assignment => assignment.Role)
+                .ToListAsync();
+            return ScheduleVisibilityPolicy.HasCrewReadOnlyRole(workRoles);
+        }
 
         private void LogPersonnelAudit(int scheduleId, string action, string details)
             => _context.AuditLogs.Add(new AuditLog
@@ -87,6 +119,7 @@ namespace MediaScheduler.Api.Controllers
         [HttpPut("{id}")]
         public async Task<IActionResult> PutDailyScheduleEntryPersonnel(int id, DailyScheduleEntryPersonnel schedulePersonnel)
         {
+            if (await IsViewOnlyAsync()) return Forbid();
             if (id != schedulePersonnel.Id)
             {
                 return BadRequest();
@@ -123,6 +156,7 @@ namespace MediaScheduler.Api.Controllers
         [HttpPost]
         public async Task<ActionResult<DailyScheduleEntryPersonnel>> PostDailyScheduleEntryPersonnel(DailyScheduleEntryPersonnel schedulePersonnel)
         {
+            if (await IsViewOnlyAsync()) return Forbid();
             var targetEntry = await _context.DailyScheduleEntries
                 .FindAsync(schedulePersonnel.DailyScheduleEntryId);
             var editError = CheckCanEditSchedule(targetEntry);
@@ -180,6 +214,7 @@ namespace MediaScheduler.Api.Controllers
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteDailyScheduleEntryPersonnel(int id)
         {
+            if (await IsViewOnlyAsync()) return Forbid();
             var schedulePersonnel = await _context.DailyScheduleEntryPersonnel
                 .Include(sp => sp.DailyScheduleEntry)
                 .FirstOrDefaultAsync(sp => sp.Id == id);

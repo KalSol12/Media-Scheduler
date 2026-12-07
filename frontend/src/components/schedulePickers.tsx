@@ -7,6 +7,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import type { Employee } from '../api/types'
 import {
@@ -27,11 +28,15 @@ export function PersonnelPicker({
   selected,
   onChange,
   emptyText,
+  disabled = false,
+  maxHeight,
 }: {
   employees: Employee[]
   selected: string[]
   onChange: (ids: string[]) => void
   emptyText: string
+  disabled?: boolean
+  maxHeight?: number
 }) {
   const toggle = (id: string) =>
     onChange(
@@ -41,7 +46,10 @@ export function PersonnelPicker({
     )
 
   return (
-    <div className="border border-slate-300 rounded-lg max-h-44 overflow-y-auto bg-white">
+    <div
+      className="border border-slate-300 rounded-lg overflow-y-auto bg-white"
+      style={{ maxHeight: maxHeight ?? 176 }}
+    >
       {employees.length === 0 && (
         <p className="text-sm text-slate-400 px-3 py-2">{emptyText}</p>
       )}
@@ -55,6 +63,7 @@ export function PersonnelPicker({
             <input
               type="checkbox"
               checked={selected.includes(id)}
+              disabled={disabled}
               onChange={() => toggle(id)}
             />
             <span>
@@ -75,6 +84,7 @@ export function MultiSelectDropdown({
   placeholder,
   emptyText,
   disabled,
+  clearLabel,
 }: {
   employees: Employee[]
   selected: string[]
@@ -82,42 +92,73 @@ export function MultiSelectDropdown({
   placeholder: string
   emptyText: string
   disabled?: boolean
+  clearLabel: string
 }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  const [pos, setPos] = useState<{ top: number; left: number; width: number } | null>(null)
+  const [pos, setPos] = useState<{
+    top: number
+    left: number
+    width: number
+    maxHeight: number
+  } | null>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
   const btnRef = useRef<HTMLButtonElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!open) return
-    const update = () => {
+    const updatePosition = () => {
       const r = btnRef.current?.getBoundingClientRect()
       if (r) {
         const width = Math.min(Math.max(r.width, 220), window.innerWidth - 24)
         const left = Math.max(12, Math.min(r.left, window.innerWidth - width - 12))
-        setPos({ top: r.bottom + 4, left, width })
+        const spaceBelow = Math.max(0, window.innerHeight - r.bottom - 16)
+        const spaceAbove = Math.max(0, r.top - 16)
+        const desiredHeight = Math.min(
+          220,
+          Math.max(
+            72,
+            employees.length * 32 + (selected.length > 0 ? 54 : 12),
+          ),
+        )
+        const openBelow =
+          spaceBelow >= Math.min(desiredHeight, 160)
+          || spaceBelow >= spaceAbove
+        const maxHeight = Math.min(
+          desiredHeight,
+          openBelow ? spaceBelow : spaceAbove,
+        )
+        const top = openBelow
+          ? r.bottom + 4
+          : Math.max(8, r.top - maxHeight - 4)
+        setPos({ top, left, width, maxHeight })
       }
     }
-    update()
+    updatePosition()
     const onDown = (e: MouseEvent) => {
-      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false)
+      const target = e.target as Node
+      if (
+        !wrapRef.current?.contains(target) &&
+        !menuRef.current?.contains(target)
+      ) {
+        setOpen(false)
+      }
     }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpen(false)
     }
-    const onScroll = () => setOpen(false)
     document.addEventListener('mousedown', onDown)
     document.addEventListener('keydown', onKey)
-    window.addEventListener('scroll', onScroll, true)
-    window.addEventListener('resize', onScroll)
+    window.addEventListener('scroll', updatePosition, true)
+    window.addEventListener('resize', updatePosition)
     return () => {
       document.removeEventListener('mousedown', onDown)
       document.removeEventListener('keydown', onKey)
-      window.removeEventListener('scroll', onScroll, true)
-      window.removeEventListener('resize', onScroll)
+      window.removeEventListener('scroll', updatePosition, true)
+      window.removeEventListener('resize', updatePosition)
     }
-  }, [open])
+  }, [employees.length, open, selected.length])
 
   const label =
     selected.length === 0
@@ -135,23 +176,47 @@ export function MultiSelectDropdown({
           selected.length === 0 ? 'text-slate-400' : 'text-slate-800'
         }`}
         aria-expanded={open}
+        aria-haspopup="listbox"
       >
         <span className="truncate">{label}</span>
         <span aria-hidden="true" className="text-slate-400">▾</span>
       </button>
-      {open && pos && (
-        <div
-          className="fixed z-50 rounded-lg border border-slate-200 bg-white shadow-lg"
-          style={{ top: pos.top, left: pos.left, width: pos.width }}
-        >
-          <PersonnelPicker
-            employees={employees}
-            selected={selected}
-            onChange={onChange}
-            emptyText={emptyText}
-          />
-        </div>
-      )}
+      {open &&
+        pos &&
+        createPortal(
+          <div
+            ref={menuRef}
+            className="approval-multiselect-menu fixed rounded-lg border border-slate-200 bg-white shadow-lg"
+            style={
+              {
+                top: pos.top,
+                left: pos.left,
+                width: pos.width,
+                maxHeight: pos.maxHeight,
+              }
+            }
+          >
+            {selected.length > 0 && (
+              <button
+                type="button"
+                className="approval-multiselect-clear"
+                disabled={disabled}
+                onClick={() => onChange([])}
+              >
+                {clearLabel}
+              </button>
+            )}
+            <PersonnelPicker
+              employees={employees}
+              selected={selected}
+              onChange={onChange}
+              emptyText={emptyText}
+              disabled={disabled}
+              maxHeight={Math.max(72, pos.maxHeight - (selected.length > 0 ? 42 : 8))}
+            />
+          </div>,
+          document.body,
+        )}
     </div>
   )
 }
