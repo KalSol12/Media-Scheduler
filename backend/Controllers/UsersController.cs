@@ -1,4 +1,3 @@
-using System.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -18,16 +17,18 @@ public class UsersController : ControllerBase
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly RoleManager<IdentityRole> _roleManager;
     private readonly ApplicationDbContext _context;
+    private readonly IAccountDeletionService _accountDeletionService;
 
     public UsersController(
         UserManager<ApplicationUser> userManager,
         RoleManager<IdentityRole> roleManager,
-        ApplicationDbContext context)
+        ApplicationDbContext context,
+        IAccountDeletionService accountDeletionService)
     {
-        
         _userManager = userManager;
         _roleManager = roleManager;
         _context = context;
+        _accountDeletionService = accountDeletionService;
     }
 
     public record CreateUserRequest(
@@ -325,77 +326,30 @@ public class UsersController : ControllerBase
         string id,
         CancellationToken cancellationToken)
     {
-        var user = await _userManager.FindByIdAsync(id);
-        if (user == null) return NotFound();
-
-        await using var transaction =
-            await _context.Database.BeginTransactionAsync(
-                IsolationLevel.Serializable, cancellationToken);
-
-        if (user.EmployeeId is int employeeId)
+        var result = await _accountDeletionService.DeleteUserAsync(
+            id, User?.Identity?.Name ?? "System", cancellationToken);
+        return result.Status switch
         {
-            if (await _userManager.Users.AnyAsync(
-                existing => existing.EmployeeId == employeeId && existing.Id != id,
-                cancellationToken))
+            AccountDeletionStatus.Deleted => NoContent(),
+            AccountDeletionStatus.NotFound => NotFound(),
+            AccountDeletionStatus.HasScheduleAssignments => Conflict(new
             {
-                return Conflict(new
-                {
-                    message = "This employee is linked to multiple login accounts; resolve the duplicate links first"
-                });
-            }
-
-            if (await UserScheduleAssignmentPolicy.HasAssignmentsAsync(
-                _context, employeeId, cancellationToken))
+                message = "This employee has schedule assignments, so this account cannot be deleted."
+            }),
+            AccountDeletionStatus.MultipleLinkedAccounts => Conflict(new
             {
-                return Conflict(new
-                {
-                    message = "This employee has schedule assignments, so this account cannot be deleted."
-                });
-            }
-        }
-
-        var employee = user.EmployeeId is int linkedEmployeeId
-            ? await _context.Employees.FirstOrDefaultAsync(
-                existing => existing.Id == linkedEmployeeId,
-                cancellationToken)
-            : null;
-        if (user.EmployeeId != null && employee == null)
-            return Conflict(new { message = "The linked employee record was not found" });
-
-        var ownedSchedules = await _context.DailyScheduleEntries
-            .Where(schedule => schedule.OwnerUserId == user.Id)
-            .ToListAsync(cancellationToken);
-        foreach (var schedule in ownedSchedules)
-            schedule.OwnerUserId = null;
-
-        var deleteResult = await _userManager.DeleteAsync(user);
-        if (!deleteResult.Succeeded)
-            return BadRequest(new
+                message = "This employee is linked to multiple login accounts; resolve the duplicate links first"
+            }),
+            AccountDeletionStatus.LinkedEmployeeNotFound => Conflict(new
             {
-                errors = deleteResult.Errors.Select(error => error.Description)
-            });
-
-        if (employee != null)
-        {
-            var assignments = await _context.EmployeeRoleAssignments
-                .Where(assignment => assignment.EmployeeId == employee.Id)
-                .ToListAsync(cancellationToken);
-            _context.EmployeeRoleAssignments.RemoveRange(assignments);
-            _context.Employees.Remove(employee);
-            _context.AuditLogs.Add(new AuditLog
+                message = "The linked employee record was not found"
+            }),
+            AccountDeletionStatus.IdentityFailure => BadRequest(new
             {
-                EntityType = "Employee",
-                EntityId = employee.Id,
-                Action = "Deleted",
-                PerformedBy = User?.Identity?.Name ?? "System",
-                Details = $"EmployeeCode={employee.EmployeeCode}; FullName={employee.FullName}; UserName={user.UserName}",
-                PerformedAt = DateTime.UtcNow
-            });
-            await _context.SaveChangesAsync(cancellationToken);
-        }
-
-        await transaction.CommitAsync(cancellationToken);
-        return NoContent();
+                errors = result.Errors ?? Array.Empty<string>()
+            }),
+            _ => throw new InvalidOperationException("Unknown account deletion result")
+        };
     }
 
     // PUT: api/users/{id} — update profile, roles, work roles, active state

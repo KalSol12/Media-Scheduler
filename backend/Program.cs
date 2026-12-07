@@ -30,6 +30,7 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
 builder.Services.AddHealthChecks();
 builder.Services.AddSwaggerGen();
 builder.Services.AddScoped<ConflictDetectionService>();
+builder.Services.AddScoped<IAccountDeletionService, AccountDeletionService>();
 
 // Identity
 builder.Services.AddIdentityCore<ApplicationUser>()

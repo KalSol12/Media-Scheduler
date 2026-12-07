@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using System.Data;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -22,13 +21,16 @@ namespace MediaScheduler.Api.Controllers
     {
         private readonly ApplicationDbContext _context;
         private readonly UserManager<ApplicationUser> _userManager;
+        private readonly IAccountDeletionService _accountDeletionService;
 
         public EmployeesController(
             ApplicationDbContext context,
-            UserManager<ApplicationUser> userManager)
+            UserManager<ApplicationUser> userManager,
+            IAccountDeletionService accountDeletionService)
         {
             _context = context;
             _userManager = userManager;
+            _accountDeletionService = accountDeletionService;
         }
 
         // GET: api/Employees
@@ -133,26 +135,9 @@ namespace MediaScheduler.Api.Controllers
             int id,
             CancellationToken cancellationToken)
         {
-            var employee = await _context.Employees
-                .AsNoTracking()
-                .FirstOrDefaultAsync(existing => existing.Id == id, cancellationToken);
-            if (employee == null)
-                return NotFound();
-
-            var linkedUserNames = await _userManager.Users
-                .Where(user => user.EmployeeId == id)
-                .Select(user => user.UserName)
-                .ToListAsync(cancellationToken);
-            var hasScheduleAssignments =
-                await UserScheduleAssignmentPolicy.HasAssignmentsAsync(
-                    _context, id, cancellationToken);
-
-            return Ok(new EmployeeDeletionCheckResponse(
-                employee.Id,
-                employee.FullName,
-                linkedUserNames.Count == 1 ? linkedUserNames[0] : null,
-                linkedUserNames.Count,
-                hasScheduleAssignments));
+            var check = await _accountDeletionService.GetEmployeeDeletionCheckAsync(
+                id, cancellationToken);
+            return check == null ? NotFound() : Ok(check);
         }
 
         // DELETE: api/Employees/5
@@ -166,66 +151,30 @@ namespace MediaScheduler.Api.Controllers
             int id,
             CancellationToken cancellationToken)
         {
-            var employee = await _context.Employees
-                .FirstOrDefaultAsync(existing => existing.Id == id, cancellationToken);
-            if (employee == null)
-                return NotFound();
-
-            await using var transaction =
-                await _context.Database.BeginTransactionAsync(
-                    IsolationLevel.Serializable, cancellationToken);
-            if (await UserScheduleAssignmentPolicy.HasAssignmentsAsync(
-                _context, id, cancellationToken))
-                return Conflict(new
+            var result = await _accountDeletionService.DeleteEmployeeAsync(
+                id, User?.Identity?.Name ?? "System", cancellationToken);
+            return result.Status switch
+            {
+                AccountDeletionStatus.Deleted => NoContent(),
+                AccountDeletionStatus.NotFound => NotFound(),
+                AccountDeletionStatus.HasScheduleAssignments => Conflict(new
                 {
                     message = "This employee has past or current schedule assignments, so it cannot be deleted."
-                });
-
-            var linkedUsers = await _userManager.Users
-                .Where(user => user.EmployeeId == id)
-                .ToListAsync(cancellationToken);
-            if (linkedUsers.Count > 1)
-                return Conflict(new
+                }),
+                AccountDeletionStatus.MultipleLinkedAccounts => Conflict(new
                 {
                     message = "This employee is linked to multiple login accounts; resolve the duplicate links first"
-                });
-
-            var linkedUser = linkedUsers.SingleOrDefault();
-            if (linkedUser != null)
-            {
-                var ownedSchedules = await _context.DailyScheduleEntries
-                    .Where(schedule => schedule.OwnerUserId == linkedUser.Id)
-                    .ToListAsync(cancellationToken);
-                foreach (var schedule in ownedSchedules)
-                    schedule.OwnerUserId = null;
-
-                var deleteResult = await _userManager.DeleteAsync(linkedUser);
-                if (!deleteResult.Succeeded)
-                    return BadRequest(new
-                    {
-                        errors = deleteResult.Errors.Select(error => error.Description)
-                    });
-            }
-
-            var roleAssignments = await _context.EmployeeRoleAssignments
-                .Where(assignment => assignment.EmployeeId == employee.Id)
-                .ToListAsync(cancellationToken);
-            _context.EmployeeRoleAssignments.RemoveRange(roleAssignments);
-            _context.Employees.Remove(employee);
-            _context.AuditLogs.Add(new AuditLog
-            {
-                EntityType = "Employee",
-                EntityId = employee.Id,
-                Action = "Deleted",
-                PerformedBy = User?.Identity?.Name ?? "System",
-                Details = $"EmployeeCode={employee.EmployeeCode}; FullName={employee.FullName}; UserName={linkedUser?.UserName ?? "None"}",
-                PerformedAt = DateTime.UtcNow
-            });
-
-            await _context.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
-
-            return NoContent();
+                }),
+                AccountDeletionStatus.IdentityFailure => BadRequest(new
+                {
+                    errors = result.Errors ?? Array.Empty<string>()
+                }),
+                AccountDeletionStatus.LinkedEmployeeNotFound => Conflict(new
+                {
+                    message = "The linked employee record was not found"
+                }),
+                _ => throw new InvalidOperationException("Unknown account deletion result")
+            };
         }
     }
 }

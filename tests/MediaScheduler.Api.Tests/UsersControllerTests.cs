@@ -2,6 +2,7 @@ using MediaScheduler.Api.Controllers;
 using MediaScheduler.Api.Data;
 using MediaScheduler.Api.Dtos;
 using MediaScheduler.Api.Models;
+using MediaScheduler.Api.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -24,6 +25,7 @@ public class UsersControllerTests
             .AddRoles<IdentityRole>()
             .AddEntityFrameworkStores<ApplicationDbContext>()
             .AddDefaultTokenProviders();
+        services.AddScoped<IAccountDeletionService, AccountDeletionService>();
         return services.BuildServiceProvider();
     }
 
@@ -33,7 +35,8 @@ public class UsersControllerTests
         new(
             services.GetRequiredService<UserManager<ApplicationUser>>(),
             services.GetRequiredService<RoleManager<IdentityRole>>(),
-            context);
+            context,
+            services.GetRequiredService<IAccountDeletionService>());
 
     private static async Task<ApplicationUser> CreateUserAsync(
         UserManager<ApplicationUser> userManager,
@@ -110,6 +113,23 @@ public class UsersControllerTests
         Assert.Null(user.LockoutEnd);
         Assert.True(employee.IsActive);
         Assert.NotNull(await userManager.FindByIdAsync(user.Id));
+    }
+
+    [Fact]
+    public async Task DeleteUserPermanentlyDeletesAccountWithoutLinkedEmployee()
+    {
+        using var services = NewProvider(nameof(DeleteUserPermanentlyDeletesAccountWithoutLinkedEmployee));
+        using var scope = services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = await CreateUserAsync(userManager);
+        var controller = NewController(scope.ServiceProvider, context);
+
+        var result = await controller.DeleteUser(user.Id, CancellationToken.None);
+
+        Assert.IsType<Microsoft.AspNetCore.Mvc.NoContentResult>(result);
+        Assert.Null(await userManager.FindByIdAsync(user.Id));
+        Assert.Empty(await context.Employees.ToListAsync());
     }
 
     [Fact]

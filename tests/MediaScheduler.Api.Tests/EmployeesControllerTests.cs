@@ -2,6 +2,7 @@ using MediaScheduler.Api.Controllers;
 using MediaScheduler.Api.Data;
 using MediaScheduler.Api.Dtos;
 using MediaScheduler.Api.Models;
+using MediaScheduler.Api.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -26,6 +27,7 @@ public class EmployeesControllerTests
             .AddRoles<IdentityRole>()
             .AddEntityFrameworkStores<ApplicationDbContext>()
             .AddDefaultTokenProviders();
+        services.AddScoped<IAccountDeletionService, AccountDeletionService>();
         return services.BuildServiceProvider();
     }
 
@@ -35,7 +37,8 @@ public class EmployeesControllerTests
     {
         var controller = new EmployeesController(
             context,
-            services.GetRequiredService<UserManager<ApplicationUser>>());
+            services.GetRequiredService<UserManager<ApplicationUser>>(),
+            services.GetRequiredService<IAccountDeletionService>());
         controller.ControllerContext = new ControllerContext
         {
             HttpContext = new DefaultHttpContext()
