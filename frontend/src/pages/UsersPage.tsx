@@ -807,6 +807,9 @@ export default function UsersPage() {
                 {t('users.loginRole')}
               </th>
               <th className="text-left px-4 py-2 font-medium text-slate-600">
+                {t('users.workRoles')}
+              </th>
+              <th className="text-left px-4 py-2 font-medium text-slate-600">
                 {t('crud.active')}
               </th>
               <th className="text-left px-4 py-2 font-medium text-slate-600">
@@ -817,13 +820,13 @@ export default function UsersPage() {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={5} className="px-4 py-6 text-center text-slate-500">
+                <td colSpan={6} className="px-4 py-6 text-center text-slate-500">
                   {t('common.loading')}
                 </td>
               </tr>
             ) : users.length === 0 ? (
               <tr>
-                <td colSpan={5}>
+                <td colSpan={6}>
                   <div className="table-empty-state" role="status">
                     <span className="table-empty-mark" aria-hidden="true"><img src="/mk-logo.png" alt="" /></span>
                     <span>{t('crud.noRecords')}</span>
@@ -842,6 +845,14 @@ export default function UsersPage() {
                           {roleLabel(r)}
                         </span>
                       ))}
+                    </div>
+                  </td>
+                  <td className="px-4 py-2">
+                    <div className="user-work-role-summary" title={(u.workRoles ?? []).map((role) => workRoleLabels[role] ?? `#${role}`).join(', ')}>
+                      {(u.workRoles ?? []).length ? <>
+                        <span className={`role-pill ${u.workRoles![0] === PersonnelRole.Cameraman ? 'role-pill--cameraman' : u.workRoles![0] === PersonnelRole.Director ? 'role-pill--director' : 'role-pill--reporter'}`}>{workRoleLabels[u.workRoles![0]] ?? `#${u.workRoles![0]}`}</span>
+                        {(u.workRoles ?? []).length > 1 && <span className="user-work-role-count" aria-label={`${(u.workRoles ?? []).length - 1} more roles`}>+{(u.workRoles ?? []).length - 1}</span>}
+                      </> : <span className="text-slate-400">—</span>}
                     </div>
                   </td>
                   <td className="px-4 py-2">
