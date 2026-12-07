@@ -4335,11 +4335,11 @@
 .user-actions-menu button:disabled { opacity: .5; cursor: not-allowed; }
 .user-removal-card { width: 100%; max-width: none; }
 .app-modal--details:has(.user-removal-card) { max-width: 34rem; }
-.app-modal--details:has(.user-removal-card) .app-modal-header { padding: 12px 18px; }
+.app-modal--details:has(.user-removal-card) .app-modal-header { justify-content: flex-end; padding: 12px 18px; }
 .app-modal--details:has(.user-removal-card) .app-modal-header h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 .app-modal--details:has(.user-removal-card) .app-modal-body { padding: 16px 18px 18px; }
 .user-removal-card { gap: 0; border-radius: 14px; }
-.user-removal-illustration { display: grid; height: clamp(150px, 24vh, 200px); place-items: center; background: #fee0df; }
+.user-removal-illustration { display: grid; height: clamp(130px, 20vh, 175px); place-items: center; background: #fee0df; }
 .user-removal-illustration > span { display: grid; width: 76px; height: 76px; place-items: center; color: white; background: #e64e50; border-radius: 50%; box-shadow: 0 5px 12px rgb(185 52 57 / .16); }
 .user-removal-illustration svg { width: 36px; height: 36px; }
 .user-removal-copy { padding: 17px 18px 14px; }
