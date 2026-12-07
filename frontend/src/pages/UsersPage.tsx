@@ -58,6 +58,53 @@ const localPhoneDigits = (value: string) => {
 const inputCls =
   'w-full border border-slate-300 rounded-lg px-2.5 py-2 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-shadow'
 
+function UserActionsMenu({
+  onView,
+  onEdit,
+  onDelete,
+  disabled,
+}: {
+  onView: () => void
+  onEdit: () => void
+  onDelete: () => void
+  disabled: boolean
+}) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const outside = (event: MouseEvent) => {
+      if (!ref.current?.contains(event.target as Node)) setOpen(false)
+    }
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', outside)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('mousedown', outside)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [open])
+
+  const actions = [
+    { label: t('users.viewDetails'), run: onView },
+    { label: t('common.edit'), run: onEdit },
+    { label: t('common.delete'), run: onDelete, danger: true },
+  ]
+  return (
+    <div className="user-actions-menu-wrap" ref={ref}>
+      <button type="button" className="user-actions-trigger" aria-label={t('common.actions')} title={t('common.actions')} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+      </button>
+      {open && <div className="user-actions-menu" role="menu">
+        {actions.map((action) => <button key={action.label} type="button" role="menuitem" className={action.danger ? 'is-danger' : ''} disabled={action.danger && disabled} onClick={() => { setOpen(false); action.run() }}>{action.label}</button>)}
+      </div>}
+    </div>
+  )
+}
+
 function UserRoleDropdown({
   label,
   options,
@@ -784,29 +831,7 @@ export default function UsersPage() {
                   </td>
                   <td className="px-4 py-2">
                     <div className="user-table-actions">
-                      <button type="button" onClick={() => setViewing(u)} className="table-action table-action--icon" aria-label={t('users.viewDetails')} title={t('users.viewDetails')}>
-                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" /><circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="1.7" /></svg>
-                      </button>
-                      <button type="button" onClick={() => startEdit(u)} className="table-action table-action--icon" aria-label={t('common.edit')} title={t('common.edit')}>
-                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m14 5 5 5M4 20l4.2-.9L19 8.3a2.1 2.1 0 0 0-3-3L5.2 16.1 4 20Z" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                      </button>
-                      <button type="button" onClick={() => setPendingRemoval(u)} className="table-action table-action--icon table-action--danger" aria-label={t('users.removeFromListTitle')} title={t('users.removeFromListTitle')}>
-                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4.5 7h15M9 7V4.8h6V7m2.8 0-.8 13H7L6.2 7m3.3 3v6m5-6v6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                      </button>
-                      <button
-                        type="button"
-                        disabled={saving}
-                        title={
-                          u.hasScheduleAssignments
-                            ? t('users.deleteBlocked')
-                            : t('users.deleteUser', { name: u.fullName })
-                        }
-                        aria-label={t('users.deleteUser', { name: u.fullName })}
-                        onClick={() => void handleDelete(u)}
-                        className="app-button app-button--danger app-button--small"
-                      >
-                        {t('common.delete')}
-                      </button>
+                      <UserActionsMenu onView={() => setViewing(u)} onEdit={() => startEdit(u)} onDelete={() => setPendingRemoval(u)} disabled={saving} />
                     </div>
                   </td>
                 </tr>
