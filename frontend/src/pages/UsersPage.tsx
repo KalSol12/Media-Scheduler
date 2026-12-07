@@ -71,20 +71,42 @@ function UserActionsMenu({
 }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
+  const [menuPosition, setMenuPosition] = useState<{ top: number; left: number } | null>(null)
   const ref = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!open) return
+    const placeMenu = () => {
+      const trigger = triggerRef.current?.getBoundingClientRect()
+      const menu = menuRef.current?.getBoundingClientRect()
+      if (!trigger || !menu) return
+      const gap = 5
+      const top = trigger.bottom + menu.height + gap > window.innerHeight && trigger.top >= menu.height + gap
+        ? trigger.top - menu.height - gap
+        : Math.min(trigger.bottom + gap, window.innerHeight - menu.height - 8)
+      const left = Math.max(8, Math.min(trigger.right - menu.width, window.innerWidth - menu.width - 8))
+      setMenuPosition({ top, left })
+    }
+    placeMenu()
+    const frame = window.requestAnimationFrame(placeMenu)
     const outside = (event: MouseEvent) => {
-      if (!ref.current?.contains(event.target as Node)) setOpen(false)
+      const target = event.target as Node
+      if (!ref.current?.contains(target) && !menuRef.current?.contains(target)) setOpen(false)
     }
     const escape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setOpen(false)
     }
     document.addEventListener('mousedown', outside)
     document.addEventListener('keydown', escape)
+    window.addEventListener('resize', placeMenu)
+    window.addEventListener('scroll', placeMenu, true)
     return () => {
+      window.cancelAnimationFrame(frame)
       document.removeEventListener('mousedown', outside)
       document.removeEventListener('keydown', escape)
+      window.removeEventListener('resize', placeMenu)
+      window.removeEventListener('scroll', placeMenu, true)
     }
   }, [open])
 
@@ -95,12 +117,12 @@ function UserActionsMenu({
   ]
   return (
     <div className="user-actions-menu-wrap" ref={ref}>
-      <button type="button" className="user-actions-trigger" aria-label={t('common.actions')} title={t('common.actions')} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+      <button ref={triggerRef} type="button" className="user-actions-trigger" aria-label={t('common.actions')} title={t('common.actions')} aria-haspopup="menu" aria-expanded={open} onClick={() => { setMenuPosition(null); setOpen((value) => !value) }}>
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>
       </button>
-      {open && <div className="user-actions-menu" role="menu">
+      {open && createPortal(<div ref={menuRef} className="user-actions-menu" role="menu" style={menuPosition ? { top: menuPosition.top, left: menuPosition.left } : { top: -10000, left: -10000 }}>
         {actions.map((action) => <button key={action.label} type="button" role="menuitem" className={action.danger ? 'is-danger' : ''} disabled={action.danger && disabled} onClick={() => { setOpen(false); action.run() }}>{action.label}</button>)}
-      </div>}
+      </div>, document.body)}
     </div>
   )
 }
