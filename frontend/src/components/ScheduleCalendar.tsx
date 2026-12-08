@@ -336,10 +336,16 @@ export default function ScheduleCalendar({
     setFStatus('')
   }
 
-  const onDate = (ec: EcDate) =>
-    filtered
-      .filter((s) => sameEcDay(s.startTime, ec))
+  const onDate = (ec: EcDate) => {
+    const dateLabel = `${String(ec.day).padStart(2, '0')}/${String(ec.month).padStart(2, '0')}/${ec.year}`
+    return filtered
+      .filter((s) =>
+        s.ethiopianDate !== null
+          ? s.ethiopianDate === dateLabel
+          : sameEcDay(s.startTime, ec),
+      )
       .sort((a, b) => a.startTime.localeCompare(b.startTime))
+  }
 
   const navigate = (dir: 1 | -1) => {
     setCursor((c) => {
