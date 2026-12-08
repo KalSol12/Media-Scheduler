@@ -15,7 +15,7 @@ import {
   type DailyScheduleEntryDto,
 } from '../api/types'
 import {
-  ecToLocalDateTime,
+  ecToUtcDateTime,
   ethiopianDate,
   localToEcTime,
   toEthiopic,
@@ -137,11 +137,11 @@ export default function ScheduleForm({
         setSaving(false)
         return
       }
-      // Ethiopian date + clock selection -> local DateTime -> UTC ISO
+      // Ethiopian date + clock selection -> UTC DateTime (Ethiopia UTC+3) -> ISO
       const ecDate = lockEcDate ?? form.ecDate
-      const startLocal = ecToLocalDateTime(ecDate, form.startTime)
-      const endLocal = ecToLocalDateTime(ecDate, form.endTime)
-      if (endLocal <= startLocal) {
+      const startUtc = ecToUtcDateTime(ecDate, form.startTime)
+      const endUtc = ecToUtcDateTime(ecDate, form.endTime)
+      if (endUtc <= startUtc) {
         setError(t('schedules.invalidTimeRange'))
         setSaving(false)
         return
@@ -201,11 +201,11 @@ export default function ScheduleForm({
       const payload = {
         programId: Number(form.programId),
         locationId: Number(form.locationId),
-        startTime: startLocal.toISOString(),
-        endTime: endLocal.toISOString(),
+        startTime: startUtc.toISOString(),
+        endTime: endUtc.toISOString(),
         status: Number(form.status),
         workContent: form.workContent || null,
-        ethiopianDate: ethiopianDate(startLocal),
+        ethiopianDate: ethiopianDate(startUtc),
         preparedBy: form.preparedBy || user?.fullName || null,
         personnelRoleAssignmentIds,
       }

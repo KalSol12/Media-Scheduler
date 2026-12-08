@@ -219,6 +219,37 @@ export function ecToLocalDateTime(ecDate: EcDate, ecTime: EcTime): Date {
   )
 }
 
+/**
+ * Convert Ethiopian date/time to UTC timestamp (Ethiopia is UTC+3).
+ * This ensures the backend receives the correct Ethiopian local time regardless
+ * of the browser's timezone.
+ */
+export function ecToUtcDateTime(ecDate: EcDate, ecTime: EcTime): Date {
+  const base = fromEthiopic(ecDate)
+  const h = ecTime.hour === 12 ? 0 : ecTime.hour
+  const ethiopianHour =
+    ecTime.period === 'morning'
+      ? h + 6
+      : ecTime.period === 'afternoon'
+        ? h + 6
+        : ecTime.period === 'evening'
+          ? h + 18
+          : h - 6
+  // Convert Ethiopian local time (UTC+3) to UTC by subtracting 3 hours
+  const utcHour = ethiopianHour - 3
+  return new Date(
+    Date.UTC(
+      base.getFullYear(),
+      base.getMonth(),
+      base.getDate(),
+      utcHour,
+      ecTime.minute,
+      0,
+      0
+    )
+  )
+}
+
 /** Monday-start weekday index (0=Mon .. 6=Sun) for a local Date. */
 export const localWeekdayIndex = (d: Date) => (d.getDay() + 6) % 7
 

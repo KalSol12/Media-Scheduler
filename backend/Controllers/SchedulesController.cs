@@ -584,8 +584,7 @@ public class SchedulesController : ControllerBase
             .FirstOrDefaultAsync(c =>
                 c.EcYear == year && c.EcMonth == month && c.EcDay == day);
 
-        // Filter to the EC date by the stored "dd/MM/yyyy" label (in memory —
-        // the DTO's EthiopianDate fallback isn't SQL-translatable)
+        // Filter to the EC date by the computed EthiopianDate (includes fallback from StartTime)
         var dateLabel = $"{day:D2}/{month:D2}/{year}";
         var all = await ProjectToDto(await VisibleEntriesAsync()).ToListAsync();
         var dayEntries = all
@@ -668,5 +667,43 @@ public class SchedulesController : ControllerBase
             container.ClosedAtUtc,
             container.ClosedBy
         });
+    }
+
+    // POST: api/schedules/fix-ethiopian-dates — admin only, one-time fix
+    // Recomputes EthiopianDate for all schedules to correct timezone issues
+    [HttpPost("fix-ethiopian-dates")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> FixEthiopianDates()
+    {
+        var schedules = await _context.DailyScheduleEntries.ToListAsync();
+
+        int updated = 0;
+        foreach (var schedule in schedules)
+        {
+            var computedDate = EthiopianCalendar.ToEthiopianDate(schedule.StartTime);
+            if (schedule.EthiopianDate != computedDate)
+            {
+                schedule.EthiopianDate = computedDate;
+                schedule.LastUpdatedAt = DateTime.UtcNow;
+                updated++;
+            }
+        }
+
+        if (updated > 0)
+        {
+            await _context.SaveChangesAsync();
+            _context.AuditLogs.Add(new AuditLog
+            {
+                EntityType = "System",
+                EntityId = 0,
+                Action = "FixEthiopianDates",
+                PerformedBy = Actor,
+                Details = $"Updated EthiopianDate for {updated} schedules",
+                PerformedAt = DateTime.UtcNow
+            });
+            await _context.SaveChangesAsync();
+        }
+
+        return Ok(new { message = $"Updated EthiopianDate for {updated} schedules." });
     }
 }
