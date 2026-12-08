@@ -100,19 +100,23 @@ function jdnToGregorian(jdn: number): { y: number; m: number; d: number } {
   return { y: year, m: month, d: day }
 }
 
+/** Convert Gregorian date parts to Ethiopian (year, month, day). */
+function toEthiopicDate(year: number, month: number, day: number): EcDate {
+  const jdn = toJdn(year, month, day)
+  let ecYear = Math.floor((jdn - EC_EPOCH_JDN) / 365) + 1
+  while (meskerem1Jdn(ecYear + 1) <= jdn) ecYear++
+  while (meskerem1Jdn(ecYear) > jdn) ecYear--
+
+  const dayOfYear = jdn - meskerem1Jdn(ecYear) // 0-based
+  if (dayOfYear < 360) {
+    return { year: ecYear, month: Math.floor(dayOfYear / 30) + 1, day: (dayOfYear % 30) + 1 }
+  }
+  return { year: ecYear, month: 13, day: dayOfYear - 359 }
+}
+
 /** Convert a local Date to Ethiopian (year, month, day). */
 export function toEthiopic(date: Date): EcDate {
-  const jdn = toJdn(date.getFullYear(), date.getMonth() + 1, date.getDate())
-
-  let year = Math.floor((jdn - EC_EPOCH_JDN) / 365) + 1
-  while (meskerem1Jdn(year + 1) <= jdn) year++
-  while (meskerem1Jdn(year) > jdn) year--
-
-  const dayOfYear = jdn - meskerem1Jdn(year) // 0-based
-  if (dayOfYear < 360) {
-    return { year, month: Math.floor(dayOfYear / 30) + 1, day: (dayOfYear % 30) + 1 }
-  }
-  return { year, month: 13, day: dayOfYear - 359 }
+  return toEthiopicDate(date.getFullYear(), date.getMonth() + 1, date.getDate())
 }
 
 /** Convert an Ethiopian date to a local Date (Gregorian midnight). */
@@ -255,7 +259,17 @@ export const localWeekdayIndex = (d: Date) => (d.getDay() + 6) % 7
 
 /** True when an ISO timestamp falls on the given Ethiopian calendar day. */
 export const sameEcDay = (iso: string, ec: EcDate) => {
-  const d = toEthiopic(new Date(iso))
+  const instant = new Date(iso)
+  if (!Number.isFinite(instant.getTime())) return false
+
+  // Schedule timestamps are UTC; classify them using Ethiopia's UTC+3 date,
+  // independent of the browser's timezone.
+  const ethiopianTime = new Date(instant.getTime() + 3 * 60 * 60 * 1000)
+  const d = toEthiopicDate(
+    ethiopianTime.getUTCFullYear(),
+    ethiopianTime.getUTCMonth() + 1,
+    ethiopianTime.getUTCDate(),
+  )
   return d.year === ec.year && d.month === ec.month && d.day === ec.day
 }
 
