@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getAuditLogs, type AuditLog } from '../api/client'
 import { AuditFilterIcon, FilterDropdown } from '../components/schedulePickers'
+import { TablePagination, TableSearch } from '../components/TableControls'
 
 export default function AuditPage() {
   const { t } = useTranslation()
@@ -9,6 +10,15 @@ export default function AuditPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [entityType, setEntityType] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
+  const [sortDesc, setSortDesc] = useState(true)
+  const pageSize = 10
+  const filteredLogs = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase()
+    return logs.filter((log) => !query || [log.action, log.entityType, log.entityId, log.performedBy, log.details].join(' ').toLocaleLowerCase().includes(query)).sort((a, b) => (new Date(a.performedAt).getTime() - new Date(b.performedAt).getTime()) * (sortDesc ? -1 : 1))
+  }, [logs, search, sortDesc])
+  const pageLogs = filteredLogs.slice((page - 1) * pageSize, page * pageSize)
 
   const refresh = useCallback(async () => {
     setLoading(true)
@@ -49,10 +59,12 @@ export default function AuditPage() {
 
       {error && <div role="alert" className="app-alert app-alert--error">{error}</div>}
 
+<div className="table-toolbar"><TableSearch value={search} onChange={(value) => { setSearch(value); setPage(1) }} /></div>
+
       <div className="mobile-card-list">
         {loading ? (
           <div className="surface-card mobile-card-empty">{t('common.loading')}</div>
-        ) : logs.length === 0 ? (
+        ) : filteredLogs.length === 0 ? (
           <div className="surface-card mobile-card-empty">
             <div className="table-empty-state" role="status">
               <span className="table-empty-mark" aria-hidden="true"><img src="/mk-logo.png" alt="" /></span>
@@ -60,7 +72,7 @@ export default function AuditPage() {
             </div>
           </div>
         ) : (
-          logs.map((l) => (
+          pageLogs.map((l) => (
             <article key={l.id} className="surface-card mobile-data-card">
               <div className="mobile-data-card-head">
                 <div className="mobile-data-card-title">
@@ -90,7 +102,7 @@ export default function AuditPage() {
         <table className="data-table">
           <thead>
             <tr>
-              <th>{t('audit.time')}</th>
+              <th><button type="button" className="table-sort-trigger" onClick={() => setSortDesc((value) => !value)}>{t('audit.time')} {sortDesc ? '↓' : '↑'}</button></th>
               <th>{t('audit.entity')}</th>
               <th>{t('audit.action')}</th>
               <th>{t('audit.performedBy')}</th>
@@ -104,7 +116,7 @@ export default function AuditPage() {
                   {t('common.loading')}
                 </td>
               </tr>
-            ) : logs.length === 0 ? (
+            ) : filteredLogs.length === 0 ? (
               <tr>
                 <td colSpan={5}>
                   <div className="table-empty-state" role="status">
@@ -114,7 +126,7 @@ export default function AuditPage() {
                 </td>
               </tr>
             ) : (
-              logs.map((l) => (
+              pageLogs.map((l) => (
                 <tr key={l.id}>
                   <td className="audit-time-cell">
                     {new Date(l.performedAt).toLocaleString()}
@@ -131,6 +143,7 @@ export default function AuditPage() {
           </tbody>
         </table>
       </div>
+      <TablePagination page={page} pageSize={pageSize} total={filteredLogs.length} onPageChange={setPage} />
     </div>
   )
 }
