@@ -96,5 +96,5 @@ public static class EthiopianCalendar
 
     /// <summary>Full Ethiopian date + clock string for display.</summary>
     public static string ToEthiopianDisplay(DateTime utcTime)
-        => $"{ToEthiopianDateLong(utcTime)}, {ToEthiopianClock(utcTime.AddHours(3))}";
+        => $"{ToEthiopianDateLong(utcTime)}, {ToEthiopianClock(utcTime)}";
 }

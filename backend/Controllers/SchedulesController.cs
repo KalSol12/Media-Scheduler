@@ -201,8 +201,7 @@ public class SchedulesController : ControllerBase
             StatusComment = s.StatusComment,
             WorkContent = s.WorkContent,
             EthiopianDate = EthiopianCalendar.ToEthiopianDate(s.StartTime),
-            EthiopianTime = EthiopianCalendar.ToEthiopianClock(
-                s.StartTime.AddHours(3)),
+            EthiopianTime = EthiopianCalendar.ToEthiopianClock(s.StartTime),
             PreparedBy = s.PreparedBy,
             OwnerUserId = s.OwnerUserId,
             CreatedAt = s.CreatedAt,

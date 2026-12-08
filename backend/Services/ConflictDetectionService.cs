@@ -44,7 +44,7 @@ public class ConflictDetectionService
                 Type = "Location",
                 Message = $"Location is already booked",
                 ConflictingScheduleId = s.Id.ToString(),
-                Details = $"Schedule #{s.Id} from {EthiopianCalendar.ToEthiopianClock(s.StartTime.AddHours(3))} to {EthiopianCalendar.ToEthiopianClock(s.EndTime.AddHours(3))}"
+                Details = $"Schedule #{s.Id} from {EthiopianCalendar.ToEthiopianClock(s.StartTime)} to {EthiopianCalendar.ToEthiopianClock(s.EndTime)}"
             })
             .FirstOrDefaultAsync();
 
@@ -85,7 +85,7 @@ public class ConflictDetectionService
                         Type = "Personnel",
                         Message = $"Employee already assigned during this time",
                         ConflictingScheduleId = overlappingSchedule.Id.ToString(),
-                        Details = $"{ra.Employee?.FullName ?? "Unknown"} ({ra.Role}) is assigned to schedule #{overlappingSchedule.Id} from {EthiopianCalendar.ToEthiopianClock(overlappingSchedule.StartTime.AddHours(3))} to {EthiopianCalendar.ToEthiopianClock(overlappingSchedule.EndTime.AddHours(3))}"
+                        Details = $"{ra.Employee?.FullName ?? "Unknown"} ({ra.Role}) is assigned to schedule #{overlappingSchedule.Id} from {EthiopianCalendar.ToEthiopianClock(overlappingSchedule.StartTime)} to {EthiopianCalendar.ToEthiopianClock(overlappingSchedule.EndTime)}"
                     });
                 }
             }
@@ -127,7 +127,7 @@ public class ConflictDetectionService
                 Type = "Personnel",
                 Message = "Employee is already assigned during this time",
                 ConflictingScheduleId = s.Id.ToString(),
-                Details = $"Schedule #{s.Id} from {EthiopianCalendar.ToEthiopianClock(s.StartTime.AddHours(3))} to {EthiopianCalendar.ToEthiopianClock(s.EndTime.AddHours(3))}"
+                Details = $"Schedule #{s.Id} from {EthiopianCalendar.ToEthiopianClock(s.StartTime)} to {EthiopianCalendar.ToEthiopianClock(s.EndTime)}"
             }).FirstOrDefaultAsync();
 
         return conflict;
