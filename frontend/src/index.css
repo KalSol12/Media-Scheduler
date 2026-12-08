@@ -16,6 +16,10 @@
     min-height: 100vh;
     margin: 0;
     font-family: var(--font-sans);
+    color: #172338;
+    background: #f3f5fa;
+    font-size: 14px;
+    line-height: 1.45;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
