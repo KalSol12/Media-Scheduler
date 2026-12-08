@@ -26,6 +26,7 @@ import {
   type EcTimePeriodLabels,
 } from '../utils/ethiopian'
 import EcDateFilter from '../components/EcDateFilter'
+import { TablePagination, TableSearch } from '../components/TableControls'
 import {
   ApprovalDecision,
   PersonnelRole,
@@ -97,6 +98,9 @@ export default function ApprovalsPage() {
     {},
   )
   const [dateFilter, setDateFilter] = useState<EcDate | null>(null)
+  const [approvalSearch, setApprovalSearch] = useState('')
+  const [approvalPage, setApprovalPage] = useState(1)
+  const approvalPageSize = 10
   const [view, setView] = useState<'pending' | 'decided'>('pending')
   const [assignErrors, setAssignErrors] = useState<Record<string, string>>(
     {},
@@ -193,7 +197,10 @@ export default function ApprovalsPage() {
   )
   const visiblePending = viewItems.filter(
     (s) => !dateFilter || sameEcDay(s.startTime, dateFilter),
-  )
+  ).filter((s) => {
+    const query = approvalSearch.trim().toLocaleLowerCase()
+    return !query || [s.programTitle, s.locationName, s.workContent, reporterNames(s), cameramanNames(s), directorNames(s), s.preparedBy].join(' ').toLocaleLowerCase().includes(query)
+  })
 
   // Group pending entries by Ethiopian calendar date (the "date bag"),
   // sorted chronologically.
@@ -212,6 +219,7 @@ export default function ApprovalsPage() {
     }
     return groups
   })()
+  const pageGroups = approvalGroups.slice((approvalPage - 1) * approvalPageSize, approvalPage * approvalPageSize)
 
   // Employees eligible to be assigned to each crew role
   const eligibleForRole = (role: PersonnelRole) =>
@@ -528,10 +536,11 @@ export default function ApprovalsPage() {
             { value: 'decided', label: t('approvals.approvedTab') },
           ]}
           showPrefix={false}
-          onChange={(next) => setView(next === 'decided' ? 'decided' : 'pending')}
+          onChange={(next) => { setView(next === 'decided' ? 'decided' : 'pending'); setApprovalPage(1) }}
         />
-        <EcDateFilter value={dateFilter} onChange={setDateFilter} />
+        <EcDateFilter value={dateFilter} onChange={(value) => { setDateFilter(value); setApprovalPage(1) }} />
       </div>
+<div className="table-toolbar"><TableSearch value={approvalSearch} onChange={(value) => { setApprovalSearch(value); setApprovalPage(1) }} /></div>
 
       <div className="mobile-card-list">
         {loading ? (
@@ -548,7 +557,7 @@ export default function ApprovalsPage() {
             </div>
           </div>
         ) : (
-          approvalGroups.map((g) => (
+          pageGroups.map((g) => (
             <section key={`mob-${g.key}`} className="mobile-approval-group">
               <div className="mobile-approval-group-title">
                 <span>{weekdaysFull[ecWeekdayIndex(g.ec)]}, {ecLabel(g.ec, monthNames)}</span>
@@ -662,7 +671,7 @@ export default function ApprovalsPage() {
                 </td>
               </tr>
             ) : (
-              approvalGroups.map((g) => (
+              pageGroups.map((g) => (
                 <Fragment key={g.key}>
                   <tr className="bg-slate-100">
                     <td
@@ -741,6 +750,7 @@ export default function ApprovalsPage() {
           </tbody>
         </table>
       </div>
+      <TablePagination page={approvalPage} pageSize={approvalPageSize} total={approvalGroups.length} onPageChange={setApprovalPage} />
     </div>
   )
 }
