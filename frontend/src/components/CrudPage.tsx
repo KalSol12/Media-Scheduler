@@ -3,11 +3,13 @@ import {
   useEffect,
   useRef,
   useState,
+  useMemo,
   type FormEvent,
   type ReactNode,
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import Modal from './Modal'
+import { TablePagination, TableSearch } from './TableControls'
 import DeleteConfirmationCard from './DeleteConfirmationCard'
 
 export interface FieldConfig {
@@ -76,6 +78,11 @@ export default function CrudPage<T extends { id: number }>({
   const [error, setError] = useState<string | null>(null)
   const [editing, setEditing] = useState<T | null>(null)
   const [pendingDelete, setPendingDelete] = useState<T | null>(null)
+  const [tableSearch, setTableSearch] = useState('')
+  const [sortKey, setSortKey] = useState<string | null>(null)
+  const [sortDescending, setSortDescending] = useState(false)
+  const [tablePage, setTablePage] = useState(1)
+  const tablePageSize = 10
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState<FormValues>(emptyForm(fields))
   const [saving, setSaving] = useState(false)
@@ -481,6 +488,18 @@ export default function CrudPage<T extends { id: number }>({
             : String(row[f.key as keyof T] ?? ''),
       }))
 
+  const filteredRows = useMemo(() => {
+    const query = tableSearch.trim().toLocaleLowerCase()
+    const filtered = rows.filter((row) => !query || Object.values(row as Record<string, unknown>).some((value) => String(value ?? '').toLocaleLowerCase().includes(query)))
+    if (!sortKey) return filtered
+    return [...filtered].sort((a, b) => {
+      const left = String((a as Record<string, unknown>)[sortKey] ?? '')
+      const right = String((b as Record<string, unknown>)[sortKey] ?? '')
+      return left.localeCompare(right, undefined, { numeric: true, sensitivity: 'base' }) * (sortDescending ? -1 : 1)
+    })
+  }, [rows, tableSearch, sortKey, sortDescending])
+  const pagedRows = filteredRows.slice((tablePage - 1) * tablePageSize, tablePage * tablePageSize)
+
   return (
     <div className="page-stack crud-page">
       <div className="page-heading">
@@ -560,10 +579,11 @@ export default function CrudPage<T extends { id: number }>({
         )
       )}
 
+<div className="table-toolbar"><TableSearch value={tableSearch} onChange={(value) => { setTableSearch(value); setTablePage(1) }} /></div>
       <div className="mobile-card-list">
         {loading ? (
           <div className="surface-card mobile-card-empty">{t('common.loading')}</div>
-        ) : rows.length === 0 ? (
+        ) : filteredRows.length === 0 ? (
           <div className="surface-card mobile-card-empty">
             <div className="table-empty-state" role="status">
               <span className="table-empty-mark" aria-hidden="true"><img src="/mk-logo.png" alt="" /></span>
@@ -571,7 +591,7 @@ export default function CrudPage<T extends { id: number }>({
             </div>
           </div>
         ) : (
-          rows.map((row) => (
+          pagedRows.map((row) => (
             <article key={row.id} className="surface-card mobile-data-card">
               <dl className="mobile-data-card-grid">
                 {displayColumns.map((col, idx) => (
@@ -617,21 +637,15 @@ export default function CrudPage<T extends { id: number }>({
           <thead className="bg-slate-50 border-b border-slate-200">
             <tr>
               {columns ? (
-              columns.map((c) => (
-                <th
-                  key={c.key}
-                  className="text-left px-4 py-2 font-medium text-slate-600"
-                >
-                  {c.label}
+                columns.map((c) => (
+                <th key={c.key} className="text-left px-4 py-2 font-medium text-slate-600">
+                  <button type="button" className="table-sort-trigger" onClick={() => { setSortDescending((descending) => sortKey === c.key ? !descending : false); setSortKey(c.key); setTablePage(1) }}>{c.label}<span aria-hidden="true">{sortKey === c.key ? sortDescending ? ' ↓' : ' ↑' : ' ↕'}</span></button>
                 </th>
               ))
             ) : (
               tableFields.map((f) => (
-                <th
-                  key={f.key}
-                  className="text-left px-4 py-2 font-medium text-slate-600"
-                >
-                  {f.label}
+                <th key={f.key} className="text-left px-4 py-2 font-medium text-slate-600">
+                  <button type="button" className="table-sort-trigger" onClick={() => { setSortDescending((descending) => sortKey === f.key ? !descending : false); setSortKey(f.key); setTablePage(1) }}>{f.label}<span aria-hidden="true">{sortKey === f.key ? sortDescending ? ' ↓' : ' ↑' : ' ↕'}</span></button>
                 </th>
               ))
             )}
@@ -650,7 +664,7 @@ export default function CrudPage<T extends { id: number }>({
                   {t('common.loading')}
                 </td>
               </tr>
-            ) : rows.length === 0 ? (
+            ) : filteredRows.length === 0 ? (
               <tr>
                 <td colSpan={colCount}>
                   <div className="table-empty-state" role="status">
@@ -660,7 +674,7 @@ export default function CrudPage<T extends { id: number }>({
                 </td>
               </tr>
             ) : (
-              rows.map((row) => (
+              pagedRows.map((row) => (
                 <tr key={row.id} className="border-b border-gray-100">
                   {columns
                     ? columns.map((c) => (
@@ -712,6 +726,7 @@ export default function CrudPage<T extends { id: number }>({
           </tbody>
         </table>
       </div>
+      <TablePagination page={tablePage} pageSize={tablePageSize} total={filteredRows.length} onPageChange={setTablePage} />
 
       {pendingDelete && (
         <Modal title={t('common.delete')} closeLabel={t('common.close')} size="details" onClose={() => setPendingDelete(null)}>
