@@ -60,6 +60,12 @@
     "locationName": "Location Name",
     "active": "Active"
   },
+  "table": {
+    "pagination": "Table pagination",
+    "range": "{{from}}–{{to}} of {{total}}",
+    "previous": "Previous",
+    "next": "Next"
+  },
   "status": {
     "draft": "Draft",
     "pending": "Pending",
