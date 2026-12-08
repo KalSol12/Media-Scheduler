@@ -169,13 +169,13 @@ export function scheduleEcDate(iso: string, dateLabel: string | null): EcDate {
   return utcToEthiopic(instant)
 }
 
-/** Convert an Ethiopian date to a local Date (Gregorian midnight). */
+/** Convert an Ethiopian date to a UTC Date (Gregorian midnight). */
 export function fromEthiopic(ec: EcDate): Date {
   const dayOfYear =
     ec.month === 13 ? 360 + (ec.day - 1) : (ec.month - 1) * 30 + (ec.day - 1)
   const jdn = meskerem1Jdn(ec.year) + dayOfYear
   const g = jdnToGregorian(jdn)
-  return new Date(g.y, g.m - 1, g.d)
+  return new Date(Date.UTC(g.y, g.m - 1, g.d))
 }
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -248,9 +248,9 @@ export function ecToUtcDateTime(ecDate: EcDate, ecTime: EcTime): Date {
   const utcHour = localHour - 3
   return new Date(
     Date.UTC(
-      base.getFullYear(),
-      base.getMonth(),
-      base.getDate(),
+      base.getUTCFullYear(),
+      base.getUTCMonth(),
+      base.getUTCDate(),
       utcHour,
       ecTime.minute,
       0,
