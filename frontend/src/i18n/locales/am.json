@@ -60,6 +60,12 @@
     "locationName": "የቦታ ስም",
     "active": "ንቁ"
   },
+  "table": {
+    "pagination": "የሰንጠረዥ ገጽ ማሰሻ",
+    "range": "{{from}}–{{to}} ከ {{total}}",
+    "previous": "ያለፈው",
+    "next": "ቀጣይ"
+  },
   "status": {
     "draft": "ረቂቅ",
     "pending": "በመጠባበቅ ላይ",
