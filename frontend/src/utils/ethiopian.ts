@@ -48,14 +48,12 @@ export interface EcTime {
   period: EcTimePeriod
 }
 
-export type EcTimePeriod = 'morning' | 'afternoon' | 'evening' | 'night'
+export type EcTimePeriod = 'day' | 'night'
 
 export type EcTimePeriodLabels = Record<EcTimePeriod, string>
 
 const defaultEcTimePeriodLabels: EcTimePeriodLabels = {
-  morning: 'Morning',
-  afternoon: 'Afternoon',
-  evening: 'Evening',
+  day: 'Day',
   night: 'Night',
 }
 
@@ -157,10 +155,12 @@ export function fromEthiopic(ec: EcDate): Date {
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
+export const ecDateApiLabel = (ec: EcDate) =>
+  `${pad(ec.day)}/${pad(ec.month)}/${ec.year}`
+
 /** "dd/MM/yyyy" */
 export function ethiopianDate(date: Date): string {
-  const ec = toEthiopic(date)
-  return `${pad(ec.day)}/${pad(ec.month)}/${ec.year}`
+  return ecDateApiLabel(toEthiopic(date))
 }
 
 /** "d Month yyyy" e.g. "11 Meskerem 2012" */
@@ -173,15 +173,12 @@ export function ethiopianDateLong(
 }
 
 /**
- * Ethiopian clock from a local Date: the day starts at 06:00 local
- * (= 12:00 ethio). Returns "h:mm <time-of-day>".
+ * Ethiopian clock from a local Date. Day is 06:00-17:59 local; night is
+ * 18:00-05:59. Returns "h:mm <day/night>".
  */
 function ecTimePeriod(date: Date): EcTimePeriod {
   const hour = date.getHours()
-  if (hour < 6) return 'night'
-  if (hour < 12) return 'morning'
-  if (hour < 18) return 'afternoon'
-  return 'evening'
+  return hour >= 6 && hour < 18 ? 'day' : 'night'
 }
 
 export function ethiopianClock(
@@ -202,17 +199,10 @@ export function parseEcClock(text: string): EcTime | null {
   if (!m) return null
   const hour = Number(m[1])
   const firstHalf = m[3].toUpperCase() === 'AM'
-  const firstClockCycle = hour === 12 || hour <= 5
   return {
     hour,
     minute: Number(m[2]),
-    period: firstHalf
-      ? firstClockCycle
-        ? 'morning'
-        : 'afternoon'
-      : firstClockCycle
-        ? 'evening'
-        : 'night',
+    period: firstHalf ? 'day' : 'night',
   }
 }
 
@@ -232,15 +222,7 @@ export function localToEcTime(date: Date): EcTime {
  */
 export function ecToLocalDateTime(ecDate: EcDate, ecTime: EcTime): Date {
   const base = fromEthiopic(ecDate)
-  const h = ecTime.hour === 12 ? 0 : ecTime.hour
-  const localHour =
-    ecTime.period === 'morning'
-      ? h + 6
-      : ecTime.period === 'afternoon'
-        ? h + 6
-        : ecTime.period === 'evening'
-          ? h + 18
-          : h - 6
+  const localHour = ecTimeToLocalHour(ecTime)
   return new Date(
     base.getFullYear(),
     base.getMonth(),
@@ -257,17 +239,9 @@ export function ecToLocalDateTime(ecDate: EcDate, ecTime: EcTime): Date {
  */
 export function ecToUtcDateTime(ecDate: EcDate, ecTime: EcTime): Date {
   const base = fromEthiopic(ecDate)
-  const h = ecTime.hour === 12 ? 0 : ecTime.hour
-  const ethiopianHour =
-    ecTime.period === 'morning'
-      ? h + 6
-      : ecTime.period === 'afternoon'
-        ? h + 6
-        : ecTime.period === 'evening'
-          ? h + 18
-          : h - 6
+  const localHour = ecTimeToLocalHour(ecTime)
   // Convert Ethiopian local time (UTC+3) to UTC by subtracting 3 hours
-  const utcHour = ethiopianHour - 3
+  const utcHour = localHour - 3
   return new Date(
     Date.UTC(
       base.getFullYear(),
@@ -279,6 +253,11 @@ export function ecToUtcDateTime(ecDate: EcDate, ecTime: EcTime): Date {
       0
     )
   )
+}
+
+function ecTimeToLocalHour(ecTime: EcTime): number {
+  const hour = ecTime.hour === 12 ? 0 : ecTime.hour
+  return ecTime.period === 'day' ? hour + 6 : hour + 18
 }
 
 /** Monday-start weekday index (0=Mon .. 6=Sun) for a local Date. */

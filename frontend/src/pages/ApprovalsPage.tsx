@@ -61,9 +61,7 @@ const decisionKey: Record<number, string> = {
 export default function ApprovalsPage() {
   const { t } = useTranslation()
   const timePeriodLabels: EcTimePeriodLabels = {
-    morning: t('timePeriods.morning'),
-    afternoon: t('timePeriods.afternoon'),
-    evening: t('timePeriods.evening'),
+    day: t('timePeriods.day'),
     night: t('timePeriods.night'),
   }
   const weekdaysFull = t('calendar.weekdays', {

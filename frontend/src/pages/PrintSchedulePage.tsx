@@ -25,9 +25,7 @@ const statusKey: Record<number, string> = {
 export default function PrintSchedulePage() {
   const { t } = useTranslation()
   const timePeriodLabels: EcTimePeriodLabels = {
-    morning: t('timePeriods.morning'),
-    afternoon: t('timePeriods.afternoon'),
-    evening: t('timePeriods.evening'),
+    day: t('timePeriods.day'),
     night: t('timePeriods.night'),
   }
   const monthNames = t('calendar.months', {

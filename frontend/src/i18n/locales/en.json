@@ -93,9 +93,7 @@
     "printSchedule": "Daily Program Schedule"
   },
   "timePeriods": {
-    "morning": "Morning",
-    "afternoon": "Afternoon",
-    "evening": "Evening",
+    "day": "Day",
     "night": "Night"
   },
   "schedules": {

@@ -15,9 +15,10 @@ import {
   type DailyScheduleEntryDto,
 } from '../api/types'
 import {
+  ecDateApiLabel,
   ecToUtcDateTime,
-  ethiopianDate,
   localToEcTime,
+  scheduleEcDate,
   toEthiopic,
   type EcDate,
   type EcTime,
@@ -51,7 +52,7 @@ const formFromSchedule = (s: DailyScheduleEntryDto): ScheduleFormState => {
   return {
     programId: String(s.programId),
     locationId: String(s.locationId),
-    ecDate: toEthiopic(start),
+    ecDate: scheduleEcDate(s.startTime, s.ethiopianDate),
     startTime: localToEcTime(start),
     endTime: localToEcTime(end),
     status: String(s.status),
@@ -73,8 +74,8 @@ const emptyForm = (ecDate?: EcDate): ScheduleFormState => ({
   programId: '',
   locationId: '',
   ecDate: ecDate ?? toEthiopic(new Date()),
-  startTime: { hour: 8, minute: 0, period: 'afternoon' },
-  endTime: { hour: 9, minute: 0, period: 'afternoon' },
+  startTime: { hour: 8, minute: 0, period: 'day' },
+  endTime: { hour: 9, minute: 0, period: 'day' },
   status: String(ScheduleStatus.Draft),
   workContent: '',
   preparedBy: '',
@@ -205,7 +206,7 @@ export default function ScheduleForm({
         endTime: endUtc.toISOString(),
         status: Number(form.status),
         workContent: form.workContent || null,
-        ethiopianDate: ethiopianDate(startUtc),
+        ethiopianDate: ecDateApiLabel(ecDate),
         preparedBy: form.preparedBy || user?.fullName || null,
         personnelRoleAssignmentIds,
       }

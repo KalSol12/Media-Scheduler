@@ -18,9 +18,7 @@ export default function ScheduleDetailsModal({
 }) {
   const { t } = useTranslation()
   const timePeriodLabels: EcTimePeriodLabels = {
-    morning: t('timePeriods.morning'),
-    afternoon: t('timePeriods.afternoon'),
-    evening: t('timePeriods.evening'),
+    day: t('timePeriods.day'),
     night: t('timePeriods.night'),
   }
   const s = schedule

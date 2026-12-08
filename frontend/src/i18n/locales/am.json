@@ -93,10 +93,8 @@
     "printSchedule": "የዕለት ፕሮግራም መርሐግብር"
   },
   "timePeriods": {
-    "morning": "ጠዋት",
-    "afternoon": "ከሰዓት",
-    "evening": "ምሽት",
-    "night": "ሌሊት"
+    "day": "ቀን",
+    "night": "ማታ"
   },
   "schedules": {
     "newSchedule": "አዲስ መርሐግብር",

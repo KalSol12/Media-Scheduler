@@ -741,10 +741,7 @@ function TimeWheelColumn({
   )
 }
 
-const ecHoursForPeriod = (period: EcTimePeriod) =>
-  period === 'morning' || period === 'evening'
-    ? [12, 1, 2, 3, 4, 5]
-    : [6, 7, 8, 9, 10, 11]
+const ecHours = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
 
 export function EcTimePicker({
   value,
@@ -757,14 +754,12 @@ export function EcTimePicker({
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState(value)
   const pickerRef = useRef<HTMLDivElement>(null)
-  const periods: EcTimePeriod[] = ['morning', 'afternoon', 'evening', 'night']
+  const periods: EcTimePeriod[] = ['day', 'night']
   const periodLabels: EcTimePeriodLabels = {
-    morning: t('timePeriods.morning'),
-    afternoon: t('timePeriods.afternoon'),
-    evening: t('timePeriods.evening'),
+    day: t('timePeriods.day'),
     night: t('timePeriods.night'),
   }
-  const hourOptions = ecHoursForPeriod(draft.period)
+  const hourOptions = ecHours
   const periodOptions = periods.map((period) => ({
     period,
     label: periodLabels[period],
@@ -831,18 +826,7 @@ export function EcTimePicker({
               onChange={(label) => {
                 const nextPeriod = periodOptions.find((option) => option.label === label)?.period
                 if (!nextPeriod) return
-                setDraft((current) => {
-                  const nextHourOptions = ecHoursForPeriod(nextPeriod)
-                  return {
-                    ...current,
-                    period: nextPeriod,
-                    hour: nextHourOptions.includes(current.hour)
-                      ? current.hour
-                      : nextPeriod === 'morning' || nextPeriod === 'evening'
-                        ? 12
-                        : 6,
-                  }
-                })
+                setDraft((current) => ({ ...current, period: nextPeriod }))
               }}
             />
           </div>

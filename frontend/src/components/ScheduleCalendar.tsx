@@ -65,9 +65,7 @@ function Chip({
 }) {
   const { t } = useTranslation()
   const timePeriodLabels: EcTimePeriodLabels = {
-    morning: t('timePeriods.morning'),
-    afternoon: t('timePeriods.afternoon'),
-    evening: t('timePeriods.evening'),
+    day: t('timePeriods.day'),
     night: t('timePeriods.night'),
   }
   const reporters = reporterNames(s)
@@ -188,9 +186,7 @@ export default function ScheduleCalendar({
 }) {
   const { t } = useTranslation()
   const timePeriodLabels: EcTimePeriodLabels = {
-    morning: t('timePeriods.morning'),
-    afternoon: t('timePeriods.afternoon'),
-    evening: t('timePeriods.evening'),
+    day: t('timePeriods.day'),
     night: t('timePeriods.night'),
   }
   const [view, setView] = useState<View>('week')

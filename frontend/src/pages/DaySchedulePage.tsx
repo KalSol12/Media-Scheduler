@@ -61,9 +61,7 @@ export default function DaySchedulePage() {
   const { user, isAdmin, isViewOnly } = useAuth()
   const { t } = useTranslation()
   const timePeriodLabels: EcTimePeriodLabels = {
-    morning: t('timePeriods.morning'),
-    afternoon: t('timePeriods.afternoon'),
-    evening: t('timePeriods.evening'),
+    day: t('timePeriods.day'),
     night: t('timePeriods.night'),
   }
 
