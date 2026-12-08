@@ -119,6 +119,33 @@ export function toEthiopic(date: Date): EcDate {
   return toEthiopicDate(date.getFullYear(), date.getMonth() + 1, date.getDate())
 }
 
+function parseEcDateLabel(label: string | null): EcDate | null {
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(label ?? '')
+  if (!match) return null
+
+  const day = Number(match[1])
+  const month = Number(match[2])
+  const year = Number(match[3])
+  if (year < 1 || month < 1 || month > 13 || day < 1 || day > ecDaysInMonth(year, month)) {
+    return null
+  }
+  return { year, month, day }
+}
+
+/** Use the API's assigned Ethiopian date, falling back to the UTC timestamp. */
+export function scheduleEcDate(iso: string, dateLabel: string | null): EcDate {
+  const labeledDate = parseEcDateLabel(dateLabel)
+  if (labeledDate) return labeledDate
+
+  const instant = new Date(iso)
+  const ethiopianTime = new Date(instant.getTime() + 3 * 60 * 60 * 1000)
+  return toEthiopicDate(
+    ethiopianTime.getUTCFullYear(),
+    ethiopianTime.getUTCMonth() + 1,
+    ethiopianTime.getUTCDate(),
+  )
+}
+
 /** Convert an Ethiopian date to a local Date (Gregorian midnight). */
 export function fromEthiopic(ec: EcDate): Date {
   const dayOfYear =
@@ -257,19 +284,13 @@ export function ecToUtcDateTime(ecDate: EcDate, ecTime: EcTime): Date {
 /** Monday-start weekday index (0=Mon .. 6=Sun) for a local Date. */
 export const localWeekdayIndex = (d: Date) => (d.getDay() + 6) % 7
 
-/** True when an ISO timestamp falls on the given Ethiopian calendar day. */
-export const sameEcDay = (iso: string, ec: EcDate) => {
-  const instant = new Date(iso)
-  if (!Number.isFinite(instant.getTime())) return false
-
-  // Schedule timestamps are UTC; classify them using Ethiopia's UTC+3 date,
-  // independent of the browser's timezone.
-  const ethiopianTime = new Date(instant.getTime() + 3 * 60 * 60 * 1000)
-  const d = toEthiopicDate(
-    ethiopianTime.getUTCFullYear(),
-    ethiopianTime.getUTCMonth() + 1,
-    ethiopianTime.getUTCDate(),
-  )
+/** True when a schedule belongs to the given Ethiopian calendar day. */
+export const sameEcDay = (
+  iso: string,
+  ec: EcDate,
+  dateLabel: string | null = null,
+) => {
+  const d = scheduleEcDate(iso, dateLabel)
   return d.year === ec.year && d.month === ec.month && d.day === ec.day
 }
 

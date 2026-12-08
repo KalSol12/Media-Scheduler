@@ -337,13 +337,8 @@ export default function ScheduleCalendar({
   }
 
   const onDate = (ec: EcDate) => {
-    const dateLabel = `${String(ec.day).padStart(2, '0')}/${String(ec.month).padStart(2, '0')}/${ec.year}`
     return filtered
-      .filter((s) =>
-        s.ethiopianDate !== null
-          ? s.ethiopianDate === dateLabel
-          : sameEcDay(s.startTime, ec),
-      )
+      .filter((s) => sameEcDay(s.startTime, ec, s.ethiopianDate))
       .sort((a, b) => a.startTime.localeCompare(b.startTime))
   }
 

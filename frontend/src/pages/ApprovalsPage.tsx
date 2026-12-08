@@ -17,11 +17,9 @@ import { directorNames, cameramanNames, reporterNames } from '../utils/personnel
 import {
   ecLabel,
   ecWeekdayIndex,
-  ethiopianDateLong,
   ethiopianRange,
-  localWeekdayIndex,
+  scheduleEcDate,
   sameEcDay,
-  toEthiopic,
   type EcDate,
   type EcTimePeriodLabels,
 } from '../utils/ethiopian'
@@ -196,7 +194,7 @@ export default function ApprovalsPage() {
       : s.status !== ScheduleStatus.Pending,
   )
   const visiblePending = viewItems.filter(
-    (s) => !dateFilter || sameEcDay(s.startTime, dateFilter),
+    (s) => !dateFilter || sameEcDay(s.startTime, dateFilter, s.ethiopianDate),
   ).filter((s) => {
     const query = approvalSearch.trim().toLocaleLowerCase()
     return !query || [s.programTitle, s.locationName, s.workContent, reporterNames(s), cameramanNames(s), directorNames(s), s.preparedBy].join(' ').toLocaleLowerCase().includes(query)
@@ -211,7 +209,7 @@ export default function ApprovalsPage() {
     const groups: { key: string; ec: EcDate; items: DailyScheduleEntryDto[] }[] =
       []
     for (const s of sorted) {
-      const ec = toEthiopic(new Date(s.startTime))
+      const ec = scheduleEcDate(s.startTime, s.ethiopianDate)
       const key = `${ec.year}-${ec.month}-${ec.day}`
       const last = groups[groups.length - 1]
       if (last && last.key === key) last.items.push(s)
@@ -704,12 +702,12 @@ export default function ApprovalsPage() {
                     </td>
                     <td className="px-3 py-2 text-slate-800 whitespace-nowrap">
                       {(() => {
-                        const d = new Date(s.startTime)
+                        const ec = scheduleEcDate(s.startTime, s.ethiopianDate)
                         return (
                           <>
                             <div className="text-xs text-slate-500">
-                              {weekdaysFull[localWeekdayIndex(d)]},{' '}
-                              {ethiopianDateLong(d, monthNames)}
+                              {weekdaysFull[ecWeekdayIndex(ec)]},{' '}
+                              {ecLabel(ec, monthNames)}
                             </div>
                             {ethiopianRange(
                               s.startTime,
