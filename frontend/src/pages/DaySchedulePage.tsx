@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
@@ -14,6 +14,7 @@ import {
 import { useAuth } from '../auth/AuthContext'
 import { cameramanNames, directorNames, reporterNames } from '../utils/personnel'
 import Modal from '../components/Modal'
+import { TablePagination, TableSearch } from '../components/TableControls'
 import {
   ecLabel,
   ecWeekdayIndex,
@@ -87,6 +88,9 @@ export default function DaySchedulePage() {
   const [editing, setEditing] = useState<DailyScheduleEntryDto | null>(null)
   const [viewing, setViewing] = useState<DailyScheduleEntryDto | null>(null)
   const [statusFilter, setStatusFilter] = useState<number | null>(null)
+  const [tableSearch, setTableSearch] = useState('')
+  const [tablePage, setTablePage] = useState(1)
+  const tablePageSize = 10
   const [commentTarget, setCommentTarget] = useState<{ id: number; action: 'submit' | 'withdraw' } | null>(null)
   const [comment, setComment] = useState('')
 
@@ -193,6 +197,11 @@ export default function DaySchedulePage() {
   const daySchedules = dayEntries.filter(
     (s) => statusFilter === null || s.status === statusFilter,
   )
+  const filteredSchedules = useMemo(() => {
+    const query = tableSearch.trim().toLocaleLowerCase()
+    return daySchedules.filter((s) => !query || [s.programTitle, s.workContent, s.locationName, reporterNames(s), cameramanNames(s), directorNames(s), s.preparedBy, s.statusComment].join(' ').toLocaleLowerCase().includes(query))
+  }, [daySchedules, tableSearch])
+  const pageSchedules = filteredSchedules.slice((tablePage - 1) * tablePageSize, tablePage * tablePageSize)
 
   // Summary: total entries + count per status
   const statusCounts = daySchedules.reduce<Record<number, number>>(
@@ -323,7 +332,7 @@ export default function DaySchedulePage() {
                 label: t(statusKey[Number(v)]),
               }))}
               allLabel={t('calendar.allStatuses')}
-              onChange={(next) => setStatusFilter(next === '' ? null : Number(next))}
+              onChange={(next) => { setStatusFilter(next === '' ? null : Number(next)); setTablePage(1) }}
             />
           </div>
         </div>
@@ -393,10 +402,11 @@ export default function DaySchedulePage() {
         </div>
       )}
 
+<div className="table-toolbar"><TableSearch value={tableSearch} onChange={(value) => { setTableSearch(value); setTablePage(1) }} /></div>
       <div className="mobile-card-list">
         {loading ? (
           <div className="surface-card mobile-card-empty">{t('common.loading')}</div>
-        ) : daySchedules.length === 0 ? (
+        ) : filteredSchedules.length === 0 ? (
           <div className="surface-card mobile-card-empty">
             <div className="table-empty-state" role="status">
               <span className="table-empty-mark" aria-hidden="true"><img src="/mk-logo.png" alt="" /></span>
@@ -404,7 +414,7 @@ export default function DaySchedulePage() {
             </div>
           </div>
         ) : (
-          daySchedules.map((s) => (
+          pageSchedules.map((s) => (
             <article key={s.id} className="surface-card mobile-data-card">
               <div className="mobile-data-card-head">
                 <div className="mobile-data-card-title">
@@ -502,7 +512,7 @@ export default function DaySchedulePage() {
                   {t('common.loading')}
                 </td>
               </tr>
-            ) : daySchedules.length === 0 ? (
+            ) : filteredSchedules.length === 0 ? (
               <tr>
                 <td colSpan={10}>
                   <div className="table-empty-state" role="status">
@@ -512,7 +522,7 @@ export default function DaySchedulePage() {
                 </td>
               </tr>
             ) : (
-              daySchedules.map((s, idx) => (
+              pageSchedules.map((s, idx) => (
                 <tr key={s.id} className="border-b border-gray-100">
                   <td className="px-3 py-2 text-slate-800">{idx + 1}</td>
                   <td className="px-3 py-2 text-slate-800">
@@ -566,6 +576,7 @@ export default function DaySchedulePage() {
           </tbody>
         </table>
       </div>
+      <TablePagination page={tablePage} pageSize={tablePageSize} total={filteredSchedules.length} onPageChange={setTablePage} />
 
       {viewing && (
         <ScheduleDetailsModal
