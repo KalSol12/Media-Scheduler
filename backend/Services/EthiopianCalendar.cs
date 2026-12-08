@@ -82,17 +82,15 @@ public static class EthiopianCalendar
 
     /// <summary>
     /// Ethiopian clock: the day starts at 06:00 local (= 12:00 ethio).
-    /// Returns "h:mm tt" in the Ethiopian clock.
+    /// Expects Ethiopia local time (UTC+3). Returns "h:mm day|night".
     /// </summary>
     public static string ToEthiopianClock(DateTime localTime)
     {
         int hour = localTime.Hour;
         int ethioHour = (hour + 6) % 12;
         if (ethioHour == 0) ethioHour = 12;
-        // Period follows the Ethiopian day: first 12h cycle (06:00-18:00 local) = AM,
-        // second cycle (18:00-06:00 local) = PM
-        int hoursSinceEthioMidnight = (hour - 6 + 24) % 24;
-        string period = hoursSinceEthioMidnight < 12 ? "AM" : "PM";
+        // Day period: 06:00-17:59 local; night period: 18:00-05:59 local
+        string period = hour >= 6 && hour < 18 ? "day" : "night";
         return $"{ethioHour}:{localTime.Minute:D2} {period}";
     }
 

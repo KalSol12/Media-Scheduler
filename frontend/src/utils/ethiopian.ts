@@ -117,6 +117,35 @@ export function toEthiopic(date: Date): EcDate {
   return toEthiopicDate(date.getFullYear(), date.getMonth() + 1, date.getDate())
 }
 
+/** Ethiopia is UTC+3 year-round (Africa/Addis_Ababa). */
+const ETHIOPIA_UTC_OFFSET_MS = 3 * 60 * 60 * 1000
+
+/**
+ * Today's Ethiopian calendar date, computed from the current UTC instant
+ * shifted by Ethiopia's UTC+3 offset — independent of the browser timezone.
+ */
+export function ethiopianToday(): EcDate {
+  const ethiopianTime = new Date(Date.now() + ETHIOPIA_UTC_OFFSET_MS)
+  return toEthiopicDate(
+    ethiopianTime.getUTCFullYear(),
+    ethiopianTime.getUTCMonth() + 1,
+    ethiopianTime.getUTCDate(),
+  )
+}
+
+/**
+ * Ethiopian date of a UTC instant, using UTC getters and the UTC+3 offset.
+ * Use for API timestamps — never depends on the browser timezone.
+ */
+export function utcToEthiopic(utcDate: Date): EcDate {
+  const ethiopianTime = new Date(utcDate.getTime() + ETHIOPIA_UTC_OFFSET_MS)
+  return toEthiopicDate(
+    ethiopianTime.getUTCFullYear(),
+    ethiopianTime.getUTCMonth() + 1,
+    ethiopianTime.getUTCDate(),
+  )
+}
+
 function parseEcDateLabel(label: string | null): EcDate | null {
   const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(label ?? '')
   if (!match) return null
@@ -136,12 +165,8 @@ export function scheduleEcDate(iso: string, dateLabel: string | null): EcDate {
   if (labeledDate) return labeledDate
 
   const instant = new Date(iso)
-  const ethiopianTime = new Date(instant.getTime() + 3 * 60 * 60 * 1000)
-  return toEthiopicDate(
-    ethiopianTime.getUTCFullYear(),
-    ethiopianTime.getUTCMonth() + 1,
-    ethiopianTime.getUTCDate(),
-  )
+  if (!Number.isFinite(instant.getTime())) return ethiopianToday()
+  return utcToEthiopic(instant)
 }
 
 /** Convert an Ethiopian date to a local Date (Gregorian midnight). */
@@ -158,38 +183,28 @@ const pad = (n: number) => String(n).padStart(2, '0')
 export const ecDateApiLabel = (ec: EcDate) =>
   `${pad(ec.day)}/${pad(ec.month)}/${ec.year}`
 
-/** "dd/MM/yyyy" */
-export function ethiopianDate(date: Date): string {
-  return ecDateApiLabel(toEthiopic(date))
+/** Ethiopian local hour (0-23) for a UTC instant — UTC+3, timezone-independent. */
+function utcToEthiopiaHour(utcDate: Date): number {
+  return (utcDate.getUTCHours() + 3) % 24
 }
 
-/** "d Month yyyy" e.g. "11 Meskerem 2012" */
-export function ethiopianDateLong(
-  date: Date,
-  monthNames: readonly string[] = ecMonthNames,
-): string {
-  const ec = toEthiopic(date)
-  return `${ec.day} ${monthNames[ec.month - 1]} ${ec.year}`
+function ethiopiaPeriod(localHour: number): EcTimePeriod {
+  return localHour >= 6 && localHour < 18 ? 'day' : 'night'
 }
 
 /**
- * Ethiopian clock from a local Date. Day is 06:00-17:59 local; night is
- * 18:00-05:59. Returns "h:mm <day/night>".
+ * Ethiopian clock from a UTC instant. Day is 06:00-17:59 Ethiopia local;
+ * night is 18:00-05:59. Returns "h:mm <day/night>".
  */
-function ecTimePeriod(date: Date): EcTimePeriod {
-  const hour = date.getHours()
-  return hour >= 6 && hour < 18 ? 'day' : 'night'
-}
-
 export function ethiopianClock(
   date: Date,
   periodLabels: EcTimePeriodLabels = defaultEcTimePeriodLabels,
 ): string {
-  const hour = date.getHours()
-  let ethioHour = (hour + 6) % 12
+  const localHour = utcToEthiopiaHour(date)
+  let ethioHour = (localHour + 6) % 12
   if (ethioHour === 0) ethioHour = 12
-  return `${ethioHour}:${pad(date.getMinutes())} ${
-    periodLabels[ecTimePeriod(date)]
+  return `${ethioHour}:${pad(date.getUTCMinutes())} ${
+    periodLabels[ethiopiaPeriod(localHour)]
   }`
 }
 
@@ -206,30 +221,19 @@ export function parseEcClock(text: string): EcTime | null {
   }
 }
 
-/** Local Date -> Ethiopian clock time-of-day. */
-export function localToEcTime(date: Date): EcTime {
-  const eh = (date.getHours() + 6) % 12
+/**
+ * UTC instant -> Ethiopian clock time-of-day, using UTC getters and the
+ * UTC+3 offset. Independent of the browser timezone — use for API
+ * timestamps when editing existing schedules.
+ */
+export function utcToEcTime(utcDate: Date): EcTime {
+  const localHour = utcToEthiopiaHour(utcDate)
+  const eh = (localHour + 6) % 12
   return {
     hour: eh === 0 ? 12 : eh,
-    minute: date.getMinutes(),
-    period: ecTimePeriod(date),
+    minute: utcDate.getUTCMinutes(),
+    period: ethiopiaPeriod(localHour),
   }
-}
-
-/**
- * Combine an Ethiopian clock time with an EC calendar date into a local Date,
- * using the matching Western EAT period for each Ethiopian clock range.
- */
-export function ecToLocalDateTime(ecDate: EcDate, ecTime: EcTime): Date {
-  const base = fromEthiopic(ecDate)
-  const localHour = ecTimeToLocalHour(ecTime)
-  return new Date(
-    base.getFullYear(),
-    base.getMonth(),
-    base.getDate(),
-    localHour,
-    ecTime.minute,
-  )
 }
 
 /**
@@ -259,9 +263,6 @@ function ecTimeToLocalHour(ecTime: EcTime): number {
   const hour = ecTime.hour === 12 ? 0 : ecTime.hour
   return ecTime.period === 'day' ? hour + 6 : hour + 18
 }
-
-/** Monday-start weekday index (0=Mon .. 6=Sun) for a local Date. */
-export const localWeekdayIndex = (d: Date) => (d.getDay() + 6) % 7
 
 /** True when a schedule belongs to the given Ethiopian calendar day. */
 export const sameEcDay = (

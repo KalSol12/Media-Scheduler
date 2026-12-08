@@ -17,9 +17,9 @@ import {
 import {
   ecDateApiLabel,
   ecToUtcDateTime,
-  localToEcTime,
+  ethiopianToday,
   scheduleEcDate,
-  toEthiopic,
+  utcToEcTime,
   type EcDate,
   type EcTime,
 } from '../utils/ethiopian'
@@ -53,8 +53,8 @@ const formFromSchedule = (s: DailyScheduleEntryDto): ScheduleFormState => {
     programId: String(s.programId),
     locationId: String(s.locationId),
     ecDate: scheduleEcDate(s.startTime, s.ethiopianDate),
-    startTime: localToEcTime(start),
-    endTime: localToEcTime(end),
+    startTime: utcToEcTime(start),
+    endTime: utcToEcTime(end),
     status: String(s.status),
     workContent: s.workContent ?? '',
     preparedBy: s.preparedBy ?? '',
@@ -73,7 +73,7 @@ const formFromSchedule = (s: DailyScheduleEntryDto): ScheduleFormState => {
 const emptyForm = (ecDate?: EcDate): ScheduleFormState => ({
   programId: '',
   locationId: '',
-  ecDate: ecDate ?? toEthiopic(new Date()),
+  ecDate: ecDate ?? ethiopianToday(),
   startTime: { hour: 8, minute: 0, period: 'day' },
   endTime: { hour: 9, minute: 0, period: 'day' },
   status: String(ScheduleStatus.Draft),

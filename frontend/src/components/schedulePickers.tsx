@@ -12,7 +12,7 @@ import { useTranslation } from 'react-i18next'
 import type { Employee } from '../api/types'
 import {
   ecDaysInMonth,
-  toEthiopic,
+  ethiopianToday,
   type EcDate,
   type EcTime,
   type EcTimePeriod,
@@ -600,7 +600,7 @@ export function EcDatePicker({
 }) {
   const { t } = useTranslation()
   const monthNames = t('calendar.months', { returnObjects: true }) as string[]
-  const todayEc = toEthiopic(new Date())
+  const todayEc = ethiopianToday()
   const years = Array.from(
     { length: EC_YEAR_MAX_OFFSET - EC_YEAR_MIN_OFFSET + 1 },
     (_, i) => todayEc.year + EC_YEAR_MIN_OFFSET + i,

@@ -8,8 +8,11 @@ import {
 } from '../api/types'
 import { cameramanNames, reporterNames } from '../utils/personnel'
 import {
-  ethiopianDateLong,
+  ecLabel,
   ethiopianRange,
+  ethiopianToday,
+  parseEcPathParam,
+  sameEcDay,
   type EcTimePeriodLabels,
 } from '../utils/ethiopian'
 
@@ -32,8 +35,8 @@ export default function PrintSchedulePage() {
     returnObjects: true,
   }) as string[]
   const [params] = useSearchParams()
-  const dateParam = params.get('date') // YYYY-MM-DD
-  const target = dateParam ? new Date(dateParam) : new Date()
+  const dateParam = params.get('date') // EC date as YYYY-MM-DD
+  const target = (dateParam ? parseEcPathParam(dateParam) : null) ?? ethiopianToday()
 
   const [rows, setRows] = useState<DailyScheduleEntryDto[]>([])
   const [loading, setLoading] = useState(true)
@@ -43,14 +46,7 @@ export default function PrintSchedulePage() {
     getSchedules()
       .then((all) => {
         const day = all
-          .filter((s) => {
-            const d = new Date(s.startTime)
-            return (
-              d.getFullYear() === target.getFullYear() &&
-              d.getMonth() === target.getMonth() &&
-              d.getDate() === target.getDate()
-            )
-          })
+          .filter((s) => sameEcDay(s.startTime, target, s.ethiopianDate))
           .sort((a, b) => a.startTime.localeCompare(b.startTime))
         setRows(day)
       })
@@ -61,7 +57,7 @@ export default function PrintSchedulePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dateParam])
 
-  const dateLabel = ethiopianDateLong(target, monthNames)
+  const dateLabel = ecLabel(target, monthNames)
 
   return (
     <div className="print-page max-w-5xl mx-auto p-4 sm:p-6 bg-white">

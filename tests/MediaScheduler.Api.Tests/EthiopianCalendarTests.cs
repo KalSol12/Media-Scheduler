@@ -77,15 +77,35 @@ public class EthiopianCalendarTests
     // ---- Ethiopian clock (day starts 06:00 local = 12:00 ethio) ----
 
     [Theory]
-    [InlineData(6, 0, "12:00 AM")]
-    [InlineData(7, 0, "1:00 AM")]
-    [InlineData(12, 0, "6:00 AM")]
-    [InlineData(18, 0, "12:00 PM")]
-    [InlineData(19, 30, "1:30 PM")]
-    [InlineData(0, 30, "6:30 PM")]
+    [InlineData(6, 0, "12:00 day")]
+    [InlineData(7, 0, "1:00 day")]
+    [InlineData(12, 0, "6:00 day")]
+    [InlineData(18, 0, "12:00 night")]
+    [InlineData(19, 30, "1:30 night")]
+    [InlineData(0, 30, "6:30 night")]
     public void EthiopianClock_Offsets_By_Six_Hours(int hour, int minute, string expected)
     {
         var result = EthiopianCalendar.ToEthiopianClock(new DateTime(2020, 1, 1, hour, minute, 0));
         Assert.Equal(expected, result);
+    }
+
+    // ---- Ethiopian date from UTC instants (Ethiopia is UTC+3) ----
+    // Format is dd/MM/yyyy; Pagume is month 13. EC 2011 is a leap year,
+    // so Pagume 2011 has 6 days (Sept 6-11, 2019); Meskerem 1, 2012 = Sept 12, 2019.
+
+    [Theory]
+    // Sept 11 2019 20:59 UTC -> Sept 11 23:59 Ethiopia -> Pagume 6, 2011
+    [InlineData(2019, 9, 11, 20, 59, "06/13/2011")]
+    // Sept 11 2019 21:00 UTC -> Sept 12 00:00 Ethiopia -> Meskerem 1, 2012
+    [InlineData(2019, 9, 11, 21, 0, "01/01/2012")]
+    // Sept 12 2019 20:59 UTC -> Sept 12 23:59 Ethiopia -> Meskerem 1, 2012
+    [InlineData(2019, 9, 12, 20, 59, "01/01/2012")]
+    // Sept 12 2019 21:00 UTC -> Sept 13 00:00 Ethiopia -> Meskerem 2, 2012
+    [InlineData(2019, 9, 12, 21, 0, "02/01/2012")]
+    public void EthiopianDate_Uses_UtcPlus3(
+        int year, int month, int day, int hour, int minute, string expected)
+    {
+        var utc = new DateTime(year, month, day, hour, minute, 0, DateTimeKind.Utc);
+        Assert.Equal(expected, EthiopianCalendar.ToEthiopianDate(utc));
     }
 }

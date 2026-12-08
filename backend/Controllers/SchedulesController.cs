@@ -200,8 +200,7 @@ public class SchedulesController : ControllerBase
             Status = s.Status,
             StatusComment = s.StatusComment,
             WorkContent = s.WorkContent,
-            EthiopianDate = s.EthiopianDate
-                ?? EthiopianCalendar.ToEthiopianDate(s.StartTime),
+            EthiopianDate = EthiopianCalendar.ToEthiopianDate(s.StartTime),
             EthiopianTime = EthiopianCalendar.ToEthiopianClock(
                 s.StartTime.AddHours(3)),
             PreparedBy = s.PreparedBy,
@@ -292,9 +291,9 @@ public class SchedulesController : ControllerBase
         if (string.IsNullOrWhiteSpace(entry.PreparedBy))
             entry.PreparedBy = Actor;
 
-        // Ensure the Ethiopian date is stored so per-day grouping is consistent
-        entry.EthiopianDate ??=
-            EthiopianCalendar.ToEthiopianDate(entry.StartTime);
+        // Ethiopian date is always derived server-side from the UTC StartTime —
+        // the client-supplied label is not trusted.
+        entry.EthiopianDate = EthiopianCalendar.ToEthiopianDate(entry.StartTime);
 
         // A closed date container rejects new entry creation. Existing
         // entries on that date are unaffected.

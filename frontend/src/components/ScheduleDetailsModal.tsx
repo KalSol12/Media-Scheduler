@@ -3,9 +3,10 @@ import { PersonnelRole, type DailyScheduleEntryDto } from '../api/types'
 import Modal from './Modal'
 import { statusLabel } from './statusLabels'
 import {
-  ethiopianDateLong,
+  ecLabel,
+  ecWeekdayIndex,
   ethiopianRange,
-  localWeekdayIndex,
+  scheduleEcDate,
   type EcTimePeriodLabels,
 } from '../utils/ethiopian'
 
@@ -58,8 +59,8 @@ export default function ScheduleDetailsModal({
         <dt className="text-slate-500">{t('schedules.ethiopianDate')}</dt>
         <dd className="text-slate-900">
           {(() => {
-            const d = new Date(s.startTime)
-            return `${weekdaysFull[localWeekdayIndex(d)]}, ${ethiopianDateLong(d, monthNames)}`
+            const ec = scheduleEcDate(s.startTime, s.ethiopianDate)
+            return `${weekdaysFull[ecWeekdayIndex(ec)]}, ${ecLabel(ec, monthNames)}`
           })()}
         </dd>
 

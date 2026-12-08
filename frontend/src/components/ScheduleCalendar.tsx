@@ -26,8 +26,8 @@ import {
   ecWeekdayIndex,
   ethiopianClock,
   ethiopianRange,
+  ethiopianToday,
   sameEcDay,
-  toEthiopic,
   type EcDate,
   type EcTimePeriodLabels,
 } from '../utils/ethiopian'
@@ -190,7 +190,7 @@ export default function ScheduleCalendar({
     night: t('timePeriods.night'),
   }
   const [view, setView] = useState<View>('week')
-  const [todayEc] = useState<EcDate>(() => toEthiopic(new Date()))
+  const [todayEc] = useState<EcDate>(() => ethiopianToday())
   const [cursor, setCursor] = useState<EcDate>(() => todayEc)
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { EcDatePicker } from './schedulePickers'
-import { ecLabel, toEthiopic, type EcDate } from '../utils/ethiopian'
+import { ecLabel, ethiopianToday, type EcDate } from '../utils/ethiopian'
 
 export default function EcDateFilter({
   value,
@@ -13,7 +13,7 @@ export default function EcDateFilter({
   const { t } = useTranslation()
   const monthNames = t('calendar.months', { returnObjects: true }) as string[]
   const [open, setOpen] = useState(false)
-  const [fallbackDate] = useState(() => toEthiopic(new Date()))
+  const [fallbackDate] = useState(() => ethiopianToday())
   const wrapRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -110,7 +110,7 @@ export default function EcDateFilter({
               type="button"
               className="mini-cal-footer-btn is-primary"
               onClick={() => {
-                onChange(toEthiopic(new Date()))
+                onChange(ethiopianToday())
                 setOpen(false)
               }}
             >
