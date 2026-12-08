@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import {
@@ -17,6 +17,7 @@ import {
   type UpdateUserPayload,
 } from '../api/client'
 import Modal from '../components/Modal'
+import { TablePagination, TableSearch } from '../components/TableControls'
 import DeleteConfirmationCard from '../components/DeleteConfirmationCard'
 import { PersonnelRole, type Employee } from '../api/types'
 
@@ -242,6 +243,11 @@ function UserRoleDropdown({
 export default function UsersPage() {
   const { t } = useTranslation()
   const [users, setUsers] = useState<AppUser[]>([])
+  const [userSearch, setUserSearch] = useState('')
+  const [userSort, setUserSort] = useState('fullName')
+  const [userSortDesc, setUserSortDesc] = useState(false)
+  const [userPage, setUserPage] = useState(1)
+  const userPageSize = 10
   const [unlinkedEmployees, setUnlinkedEmployees] = useState<Employee[]>([])
   const [linkIssues, setLinkIssues] = useState<EmployeeLinkIssue[]>([])
   const [loginRoles, setLoginRoles] = useState<string[]>([])
@@ -276,6 +282,14 @@ export default function UsersPage() {
   }
 
   const roleLabel = (r: string) => loginRoleLabels[r] ?? r
+  const filteredUsers = useMemo(() => {
+    const query = userSearch.trim().toLocaleLowerCase()
+    return users.filter((user) => !query || [user.fullName, user.email, user.roles.map(roleLabel).join(' '), (user.workRoles ?? []).map((role) => workRoleLabels[role] ?? '').join(' ')].join(' ').toLocaleLowerCase().includes(query)).sort((a, b) => {
+      const value = (user: AppUser) => userSort === 'workRoles' ? (user.workRoles ?? []).map((role) => workRoleLabels[role] ?? '').join(', ') : userSort === 'loginRole' ? user.roles.map(roleLabel).join(', ') : userSort === 'isActive' ? String(user.isActive) : String(user[userSort as keyof AppUser] ?? '')
+      return value(a).localeCompare(value(b), undefined, { numeric: true, sensitivity: 'base' }) * (userSortDesc ? -1 : 1)
+    })
+  }, [users, userSearch, userSort, userSortDesc, workRoleLabels])
+  const pageUsers = filteredUsers.slice((userPage - 1) * userPageSize, userPage * userPageSize)
   const loginRoleOptions = LOGIN_ROLE_KEYS.filter((role) =>
     loginRoles.includes(role),
   )
@@ -811,24 +825,25 @@ export default function UsersPage() {
         </Modal>
       )}
 
+<div className="table-toolbar"><TableSearch value={userSearch} onChange={(value) => { setUserSearch(value); setUserPage(1) }} /></div>
       <div className="surface-card table-scroll desktop-table-wrap">
         <table className="data-table">
           <thead className="bg-slate-50 border-b border-slate-200">
             <tr>
               <th className="text-left px-4 py-2 font-medium text-slate-600">
-                {t('auth.fullName')}
+                <button type="button" className="table-sort-trigger" onClick={() => { setUserSortDesc(userSort === 'fullName' ? !userSortDesc : false); setUserSort('fullName') }}>{t('auth.fullName')} ↕</button>
               </th>
               <th className="text-left px-4 py-2 font-medium text-slate-600">
-                {t('auth.email')}
+                <button type="button" className="table-sort-trigger" onClick={() => { setUserSortDesc(userSort === 'email' ? !userSortDesc : false); setUserSort('email') }}>{t('auth.email')} ↕</button>
               </th>
               <th className="text-left px-4 py-2 font-medium text-slate-600">
-                {t('users.loginRole')}
+                <button type="button" className="table-sort-trigger" onClick={() => { setUserSortDesc(userSort === 'loginRole' ? !userSortDesc : false); setUserSort('loginRole') }}>{t('users.loginRole')} ↕</button>
               </th>
               <th className="text-left px-4 py-2 font-medium text-slate-600">
-                {t('users.workRoles')}
+                <button type="button" className="table-sort-trigger" onClick={() => { setUserSortDesc(userSort === 'workRoles' ? !userSortDesc : false); setUserSort('workRoles') }}>{t('users.workRoles')} ↕</button>
               </th>
               <th className="text-left px-4 py-2 font-medium text-slate-600">
-                {t('crud.active')}
+                <button type="button" className="table-sort-trigger" onClick={() => { setUserSortDesc(userSort === 'isActive' ? !userSortDesc : false); setUserSort('isActive') }}>{t('crud.active')} ↕</button>
               </th>
               <th className="text-left px-4 py-2 font-medium text-slate-600">
                 {t('common.actions')}
@@ -842,7 +857,7 @@ export default function UsersPage() {
                   {t('common.loading')}
                 </td>
               </tr>
-            ) : users.length === 0 ? (
+            ) : filteredUsers.length === 0 ? (
               <tr>
                 <td colSpan={6}>
                   <div className="table-empty-state" role="status">
@@ -852,7 +867,7 @@ export default function UsersPage() {
                 </td>
               </tr>
             ) : (
-              users.map((u) => (
+              pageUsers.map((u) => (
                 <tr key={u.id} className="border-b border-gray-100">
                   <td className="px-4 py-2 text-slate-800">{u.fullName}</td>
                   <td className="px-4 py-2 text-slate-800">{u.email}</td>
@@ -896,6 +911,7 @@ export default function UsersPage() {
           </tbody>
         </table>
       </div>
+      <TablePagination page={userPage} pageSize={userPageSize} total={filteredUsers.length} onPageChange={setUserPage} />
 
       {viewing && (
         <Modal
