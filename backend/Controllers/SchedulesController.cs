@@ -355,15 +355,16 @@ public class SchedulesController : ControllerBase
         var existing = await _context.DailyScheduleEntries.FindAsync(id);
         if (existing == null) return NotFound();
 
-        // Only Draft, ChangesRequested, or (for admins) Approved schedules can be edited.
-        // Non-admins can only edit Draft or ChangesRequested schedules they own.
+        // Only Draft, ChangesRequested, Pending, or (for admins) Approved schedules can be edited.
+        // Non-admins can only edit Draft, ChangesRequested, or Pending schedules they own.
         // Admins can also edit Approved schedules without resetting status.
         if (existing.Status == ScheduleStatus.Approved && !IsAdmin)
-            return BadRequest(new { message = "Only Draft or ChangesRequested schedules can be edited" });
+            return BadRequest(new { message = "Only Draft, ChangesRequested, or Pending schedules can be edited" });
         if (existing.Status != ScheduleStatus.Draft
             && existing.Status != ScheduleStatus.ChangesRequested
+            && existing.Status != ScheduleStatus.Pending
             && existing.Status != ScheduleStatus.Approved)
-            return BadRequest(new { message = "Only Draft, ChangesRequested, or Approved schedules can be edited" });
+            return BadRequest(new { message = "Only Draft, ChangesRequested, Pending, or Approved schedules can be edited" });
         if (!IsOwnerOrAdmin(existing, CurrentUserId, IsAdmin))
             return Forbid();
 

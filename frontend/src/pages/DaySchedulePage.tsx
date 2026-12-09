@@ -181,8 +181,8 @@ export default function DaySchedulePage() {
   const canModify = (s: DailyScheduleEntryDto) => {
     if (!isOwnerOrAdmin(s)) return false
     if (s.status === ScheduleStatus.Approved) return isAdmin
-    // Owner can delete Pending, Draft, ChangesRequested
-    // Admin can delete any status
+    // Owner can edit/delete Pending, Draft, ChangesRequested
+    // Admin can edit/delete any status
     return s.status === ScheduleStatus.Draft ||
       s.status === ScheduleStatus.ChangesRequested ||
       s.status === ScheduleStatus.Pending
