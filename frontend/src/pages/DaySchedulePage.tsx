@@ -180,10 +180,12 @@ export default function DaySchedulePage() {
     !isViewOnly && (s.ownerUserId === user?.id || isAdmin)
   const canModify = (s: DailyScheduleEntryDto) => {
     if (!isOwnerOrAdmin(s)) return false
-    // Admins can edit/delete Approved schedules; non-admins cannot
     if (s.status === ScheduleStatus.Approved) return isAdmin
+    // Owner can delete Pending, Draft, ChangesRequested
+    // Admin can delete any status
     return s.status === ScheduleStatus.Draft ||
-      s.status === ScheduleStatus.ChangesRequested
+      s.status === ScheduleStatus.ChangesRequested ||
+      s.status === ScheduleStatus.Pending
   }
 
   const weekdaysFull = t('calendar.weekdays', {

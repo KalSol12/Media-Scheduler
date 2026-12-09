@@ -81,7 +81,11 @@ public class SchedulesController : ControllerBase
 
     private async Task<IQueryable<DailyScheduleEntry>> VisibleEntriesAsync()
     {
-        var query = _context.DailyScheduleEntries.AsQueryable();
+        var userId = CurrentUserId;
+        // Filter out Draft schedules that aren't owned by the current user
+        // This applies to everyone including admin
+        var query = _context.DailyScheduleEntries
+            .Where(s => s.Status != ScheduleStatus.Draft || s.OwnerUserId == userId);
         if (IsAdmin || IsManagerViewOnly) return query;
         var employeeId = await CrewEmployeeIdAsync();
         if (employeeId == null) return query;
@@ -551,11 +555,15 @@ public class SchedulesController : ControllerBase
         if (await IsViewOnlyAsync()) return Forbid();
         var entry = await _context.DailyScheduleEntries.FindAsync(id);
         if (entry == null) return NotFound();
-        // Draft/ChangesRequested-only for owners; admins may delete any status
-        if (entry.Status != ScheduleStatus.Draft
-            && entry.Status != ScheduleStatus.ChangesRequested
-            && !IsAdmin)
-            return BadRequest(new { message = "Only Draft or ChangesRequested schedules can be deleted" });
+        // Allow owner to delete Pending, Draft, or ChangesRequested
+        // Admin can delete any status
+        if (!IsAdmin)
+        {
+            if (entry.Status != ScheduleStatus.Draft
+                && entry.Status != ScheduleStatus.ChangesRequested
+                && entry.Status != ScheduleStatus.Pending)
+                return BadRequest(new { message = "Only Draft, ChangesRequested, or Pending schedules can be deleted" });
+        }
         if (!IsOwnerOrAdmin(entry, CurrentUserId, IsAdmin))
             return Forbid();
         LogAudit(id, "Deleted",

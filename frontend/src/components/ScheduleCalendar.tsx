@@ -266,6 +266,8 @@ export default function ScheduleCalendar({
   const filtered = useMemo(
     () =>
       schedules.filter((s) => {
+        // Only show Pending and Approved schedules on calendar
+        if (s.status !== ScheduleStatus.Pending && s.status !== ScheduleStatus.Approved) return false
         if (fProgram && s.programId !== Number(fProgram)) return false
         if (fLocation && s.locationId !== Number(fLocation)) return false
         if (fStatus && s.status !== Number(fStatus)) return false
