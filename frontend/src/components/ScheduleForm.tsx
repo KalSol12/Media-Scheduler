@@ -16,8 +16,9 @@ import {
 } from '../api/types'
 import {
   ecDateApiLabel,
-  ecToUtcDateTime,
+  ecTimeRangeToUtcDateTimes,
   ethiopianToday,
+  isEcNightRangeReversed,
   scheduleEcDate,
   utcToEcTime,
   type EcDate,
@@ -140,9 +141,15 @@ export default function ScheduleForm({
       }
       // Ethiopian date + clock selection -> UTC DateTime (Ethiopia UTC+3) -> ISO
       const ecDate = lockEcDate ?? form.ecDate
-      const startUtc = ecToUtcDateTime(ecDate, form.startTime)
-      const endUtc = ecToUtcDateTime(ecDate, form.endTime)
-      if (endUtc <= startUtc) {
+      const { startUtc, endUtc } = ecTimeRangeToUtcDateTimes(
+        ecDate,
+        form.startTime,
+        form.endTime,
+      )
+      if (
+        isEcNightRangeReversed(form.startTime, form.endTime) ||
+        endUtc <= startUtc
+      ) {
         setError(t('schedules.invalidTimeRange'))
         setSaving(false)
         return

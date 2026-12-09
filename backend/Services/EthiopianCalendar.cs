@@ -94,7 +94,11 @@ public static class EthiopianCalendar
         return $"{ethioHour}:{localTime.Minute:D2} {period}";
     }
 
+    /// <summary>Convert a UTC timestamp to the Ethiopian clock (UTC+3).</summary>
+    public static string ToEthiopianClockFromUtc(DateTime utcTime)
+        => ToEthiopianClock(utcTime.AddHours(3));
+
     /// <summary>Full Ethiopian date + clock string for display.</summary>
     public static string ToEthiopianDisplay(DateTime utcTime)
-        => $"{ToEthiopianDateLong(utcTime)}, {ToEthiopianClock(utcTime)}";
+        => $"{ToEthiopianDateLong(utcTime)}, {ToEthiopianClockFromUtc(utcTime)}";
 }

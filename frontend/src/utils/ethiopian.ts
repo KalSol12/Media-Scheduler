@@ -261,7 +261,39 @@ export function ecToUtcDateTime(ecDate: EcDate, ecTime: EcTime): Date {
 
 function ecTimeToLocalHour(ecTime: EcTime): number {
   const hour = ecTime.hour === 12 ? 0 : ecTime.hour
-  return ecTime.period === 'day' ? hour + 6 : hour + 18
+  if (ecTime.period === 'day') return hour + 6
+  if (ecTime.hour >= 6 && ecTime.hour < 12) return ecTime.hour - 6
+  return hour + 18
+}
+
+/** Night hours progress from 12 through 11 across the midnight boundary. */
+export function isEcNightRangeReversed(
+  startTime: EcTime,
+  endTime: EcTime,
+): boolean {
+  if (startTime.period !== 'night' || endTime.period !== 'night') return false
+  const nightHourIndex = (hour: number) => (hour === 12 ? 0 : hour)
+  return nightHourIndex(endTime.hour) < nightHourIndex(startTime.hour)
+}
+
+/**
+ * Convert a selected Ethiopian date and clock range to UTC. Night hours 6-11
+ * are after midnight on the selected date; roll the end into the next date
+ * only when that range crosses midnight.
+ */
+export function ecTimeRangeToUtcDateTimes(
+  ecDate: EcDate,
+  startTime: EcTime,
+  endTime: EcTime,
+): { startUtc: Date; endUtc: Date } {
+  const startUtc = ecToUtcDateTime(ecDate, startTime)
+  const endUtc = ecToUtcDateTime(ecDate, endTime)
+  const endIsAfterMidnight =
+    endTime.period === 'night' && endTime.hour >= 6 && endTime.hour < 12
+  if (endUtc < startUtc && endIsAfterMidnight) {
+    endUtc.setUTCDate(endUtc.getUTCDate() + 1)
+  }
+  return { startUtc, endUtc }
 }
 
 /** True when a schedule belongs to the given Ethiopian calendar day. */

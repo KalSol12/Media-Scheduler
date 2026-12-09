@@ -89,6 +89,18 @@ public class EthiopianCalendarTests
         Assert.Equal(expected, result);
     }
 
+    [Theory]
+    [InlineData(2026, 12, 1, 11, 0, "8:00 day")]
+    [InlineData(2026, 12, 4, 5, 0, "2:00 day")]
+    [InlineData(2026, 12, 17, 1, 0, "10:00 night")]
+    [InlineData(2026, 12, 1, 21, 0, "6:00 night")]
+    public void EthiopianClock_FromUtc_Applies_Ethiopia_Offset(
+        int year, int month, int day, int hour, int minute, string expected)
+    {
+        var utc = new DateTime(year, month, day, hour, minute, 0, DateTimeKind.Utc);
+        Assert.Equal(expected, EthiopianCalendar.ToEthiopianClockFromUtc(utc));
+    }
+
     // ---- Ethiopian date from UTC instants (Ethiopia is UTC+3) ----
     // Format is dd/MM/yyyy; Pagume is month 13. EC 2011 is a leap year,
     // so Pagume 2011 has 6 days (Sept 6-11, 2019); Meskerem 1, 2012 = Sept 12, 2019.
