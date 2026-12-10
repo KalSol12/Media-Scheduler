@@ -1,16 +1,20 @@
 @import "tailwindcss";
 
+
 @theme {
-  --font-sans: 'Inter', 'Noto Sans Ethiopic', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  --font-sans: 'IBM Plex Sans', 'Noto Sans Ethiopic', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+
   --color-primary: #3B82F6;
   --color-primary-hover: #2563EB;
   --color-success: #10B981;
   --color-warning: #F59E0B;
   --color-danger: #EF4444;
+
   --color-neutral-500: #6B7280;
   --color-neutral-600: #4B5563;
   --color-neutral-700: #374151;
 }
+
 
 @layer base {
   html {
@@ -30,6 +34,13 @@
     line-height: 1.6;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  table,
+  time,
+  input[type='date'],
+  input[type='time'] {
+    font-variant-numeric: tabular-nums;
   }
 
   html:lang(am) body {
