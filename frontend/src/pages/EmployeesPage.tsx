@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import CrudPage, { type FieldConfig } from '../components/CrudPage'
+import ConfirmDialog, { type ConfirmDialogAction } from '../components/ConfirmDialog'
 import {
   createEmployee,
   createRoleAssignment,
@@ -24,6 +25,12 @@ export default function EmployeesPage() {
   const [roleCatalog, setRoleCatalog] = useState<PersonnelRole[]>([])
   const [deletionCheck, setDeletionCheck] =
     useState<EmployeeDeletionCheck | null>(null)
+  const [confirmDialog, setConfirmDialog] = useState<{
+    isOpen: boolean
+    action: ConfirmDialogAction
+    targetId: number | null
+    targetName: string
+  }>({ isOpen: false, action: 'delete', targetId: null, targetName: '' })
 
   const roleLabels: Record<number, string> = {
     [PersonnelRole.Reporter]: t('roles.reporter'),
@@ -143,7 +150,19 @@ export default function EmployeesPage() {
       window.alert(t('users.employeeLinkedToMultipleAccounts'))
       return false
     }
-    return true
+    setConfirmDialog({
+      isOpen: true,
+      action: 'delete',
+      targetId: row.id,
+      targetName: row.fullName || row.employeeCode,
+    })
+    return false
+  }
+
+  const handleConfirmDelete = async () => {
+    if (!confirmDialog.targetId) return
+    await deleteEmployee(confirmDialog.targetId)
+    setConfirmDialog({ isOpen: false, action: 'delete', targetId: null, targetName: '' })
   }
 
   return (
@@ -200,6 +219,13 @@ export default function EmployeesPage() {
           <p>{t('users.permanentDeleteWarning')}</p>
         </>
       )}
+    />
+    <ConfirmDialog
+      isOpen={confirmDialog.isOpen}
+      action={confirmDialog.action}
+      itemName={confirmDialog.targetName}
+      onCancel={() => setConfirmDialog({ isOpen: false, action: 'delete', targetId: null, targetName: '' })}
+      onConfirm={handleConfirmDelete}
     />
   )
 }
