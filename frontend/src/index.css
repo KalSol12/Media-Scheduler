@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: 'Inter', 'Noto Sans Ethiopic', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  --font-sans: 'IBM Plex Sans', 'Noto Sans Ethiopic', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
 }
 
 @layer base {
@@ -22,6 +22,13 @@
     line-height: 1.45;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  table,
+  time,
+  input[type='date'],
+  input[type='time'] {
+    font-variant-numeric: tabular-nums;
   }
 
   html:lang(am) body {
