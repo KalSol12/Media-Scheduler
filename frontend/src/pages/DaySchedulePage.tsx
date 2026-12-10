@@ -475,10 +475,17 @@ export default function DaySchedulePage() {
       </div>
 
       <div className="surface-card table-scroll desktop-table-wrap">
-        <table className="data-table">
+        <table className="data-table schedule-data-table">
+          <colgroup>
+            <col className="schedule-col-program" />
+            <col className="schedule-col-location" />
+            <col className="schedule-col-time" />
+            <col className="schedule-col-team" />
+            <col className="schedule-col-status" />
+            <col className="schedule-col-actions" />
+          </colgroup>
           <thead className="bg-slate-50 border-b border-slate-200">
             <tr>
-              <th className="text-left px-3 py-2 font-medium text-slate-600">#</th>
               <th className="text-left px-3 py-2 font-medium text-slate-600">
                 {t('schedules.contentProgram')}
               </th>
@@ -489,16 +496,7 @@ export default function DaySchedulePage() {
                 {t('schedules.time')}
               </th>
               <th className="text-left px-3 py-2 font-medium text-slate-600">
-                {t('schedules.reporter')}
-              </th>
-              <th className="text-left px-3 py-2 font-medium text-slate-600">
-                {t('schedules.cameraman')}
-              </th>
-              <th className="text-left px-3 py-2 font-medium text-slate-600">
-                {t('schedules.director')}
-              </th>
-              <th className="text-left px-3 py-2 font-medium text-slate-600">
-                {t('schedules.preparedBy')}
+                {t('schedules.productionTeam')}
               </th>
               <th className="text-left px-3 py-2 font-medium text-slate-600">
                 {t('schedules.status')}
@@ -511,13 +509,13 @@ export default function DaySchedulePage() {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={10} className="px-4 py-6 text-center text-slate-500">
+                <td colSpan={6} className="px-4 py-6 text-center text-slate-500">
                   {t('common.loading')}
                 </td>
               </tr>
             ) : filteredSchedules.length === 0 ? (
               <tr>
-                <td colSpan={10}>
+                <td colSpan={6}>
                   <div className="table-empty-state" role="status">
                     <span className="table-empty-mark" aria-hidden="true"><img src="/mk-logo.png" alt="" /></span>
                     <span>{t('schedules.noSchedules')}</span>
@@ -527,50 +525,45 @@ export default function DaySchedulePage() {
             ) : (
               pageSchedules.map((s, idx) => (
                 <tr key={s.id} className="border-b border-gray-100">
-                  <td className="px-3 py-2 text-slate-800">{idx + 1}</td>
-                  <td className="px-3 py-2 text-slate-800">
-                    <div>{s.programTitle ?? `#${s.programId}`}</div>
+                  <td className="schedule-program-cell">
+                    <div className="schedule-program-heading"><span className="schedule-row-number">{(tablePage - 1) * tablePageSize + idx + 1}</span><span className="schedule-program-name">{s.programTitle ?? `#${s.programId}`}</span></div>
                     {s.workContent && (
-                      <div className="text-xs text-slate-500">
+                      <div className="schedule-program-detail">
                         {s.workContent}
                       </div>
                     )}
+                    <div className="schedule-prepared-by"><span>{t('schedules.preparedBy')}</span><strong>{s.preparedBy ?? '—'}</strong></div>
                   </td>
-                  <td className="px-3 py-2 text-slate-800">
+                  <td className="schedule-table-location">
                     {s.locationName ?? `#${s.locationId}`}
                   </td>
-                  <td className="px-3 py-2 text-slate-800 whitespace-nowrap">
+                  <td className="schedule-table-time">
                     {ethiopianRange(
                       s.startTime,
                       s.endTime,
                       timePeriodLabels,
                     )}
                   </td>
-                  <td className="px-3 py-2 text-slate-800">
-                    {reporterNames(s) || '—'}
+                  <td className="schedule-table-crew">
+                    <div className="schedule-crew-list">
+                      <div><span>{t('schedules.reporter')}</span><strong>{reporterNames(s) || '—'}</strong></div>
+                      <div><span>{t('schedules.cameraman')}</span><strong>{cameramanNames(s) || '—'}</strong></div>
+                      <div><span>{t('schedules.director')}</span><strong>{directorNames(s) || '—'}</strong></div>
+                    </div>
                   </td>
-                  <td className="px-3 py-2 text-slate-800">
-                    {cameramanNames(s) || '—'}
-                  </td>
-                  <td className="px-3 py-2 text-slate-800">
-                    {directorNames(s) || '—'}
-                  </td>
-                  <td className="px-3 py-2 text-slate-800">
-                    {s.preparedBy ?? '—'}
-                  </td>
-                  <td className="px-3 py-2">
+                  <td className="schedule-status-cell">
                     <span
                       className={`status-pill ${statusStyle[s.status] ?? 'status-pill--draft'}`}
                     >
                       {statusKey[s.status] ? t(statusKey[s.status]) : s.status}
                     </span>
                     {s.statusComment && (
-                      <div className="text-xs text-slate-400 mt-0.5 max-w-[160px] truncate">
+                      <div className="schedule-status-comment">
                         {s.statusComment}
                       </div>
                     )}
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="schedule-actions-cell">
                     {renderActions(s)}
                   </td>
                 </tr>
