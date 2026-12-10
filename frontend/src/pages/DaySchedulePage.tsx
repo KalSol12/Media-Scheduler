@@ -31,6 +31,7 @@ import {
   FilterDropdown,
   StatusFilterIcon,
 } from '../components/schedulePickers'
+import ConfirmDialog, { type ConfirmDialogAction } from '../components/ConfirmDialog'
 import {
   ScheduleStatus,
   type DailyScheduleEntryDto,
@@ -91,6 +92,12 @@ export default function DaySchedulePage() {
   const tablePageSize = 10
   const [commentTarget, setCommentTarget] = useState<{ id: number; action: 'submit' | 'withdraw' } | null>(null)
   const [comment, setComment] = useState('')
+  const [confirmDialog, setConfirmDialog] = useState<{
+    isOpen: boolean
+    action: ConfirmDialogAction
+    targetId: number | null
+    targetName: string
+  }>({ isOpen: false, action: 'delete', targetId: null, targetName: '' })
 
   const refresh = useCallback(async () => {
     if (!day) return
@@ -142,10 +149,22 @@ export default function DaySchedulePage() {
   }
 
   const handleDelete = async (id: number) => {
-    if (!window.confirm(t('schedules.confirmDelete'))) return
+    const schedule = daySchedules.find((s) => s.id === id)
+    if (!schedule) return
+    setConfirmDialog({
+      isOpen: true,
+      action: 'delete',
+      targetId: id,
+      targetName: schedule.programTitle ?? `#${schedule.programId}`,
+    })
+  }
+
+  const handleConfirmDelete = async () => {
+    if (!confirmDialog.targetId) return
     try {
-      await deleteSchedule(id)
+      await deleteSchedule(confirmDialog.targetId)
       await refresh()
+      setConfirmDialog({ isOpen: false, action: 'delete', targetId: null, targetName: '' })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Delete failed')
     }
@@ -587,6 +606,14 @@ export default function DaySchedulePage() {
           onClose={() => setViewing(null)}
         />
       )}
+
+      <ConfirmDialog
+        isOpen={confirmDialog.isOpen}
+        action={confirmDialog.action}
+        itemName={confirmDialog.targetName}
+        onCancel={() => setConfirmDialog({ isOpen: false, action: 'delete', targetId: null, targetName: '' })}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   )
 }
