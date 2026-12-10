@@ -49,12 +49,95 @@
 
   button:disabled {
     cursor: not-allowed;
+    opacity: 0.6;
   }
 
   ::selection {
     color: #1e1b4b;
     background: rgb(99 102 241 / 0.22);
   }
+}
+
+/* Improved button styles */
+.app-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.625rem 1.25rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  border-radius: 8px;
+  border: none;
+  transition: all 0.2s ease;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.app-button--primary {
+  background: var(--color-primary);
+  color: white;
+  box-shadow: 0 2px 4px rgb(59 130 246 / 0.3);
+}
+
+.app-button--primary:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgb(59 130 246 / 0.4);
+}
+
+.app-button--primary:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.app-button--secondary {
+  background: white;
+  color: #374151;
+  border: 1px solid #D1D5DB;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.1);
+}
+
+.app-button--secondary:hover:not(:disabled) {
+  background: #F9FAFB;
+  border-color: #9CA3AF;
+  transform: translateY(-1px);
+}
+
+.app-button--danger {
+  background: #EF4444;
+  color: white;
+  box-shadow: 0 2px 4px rgb(239 68 68 / 0.3);
+}
+
+.app-button--danger:hover:not(:disabled) {
+  background: #DC2626;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgb(239 68 68 / 0.4);
+}
+
+.app-button--danger:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.page-back-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  background: white;
+  border: 1px solid #E5E7EB;
+  border-radius: 10px;
+  color: #6B7280;
+  transition: all 0.2s ease;
+}
+
+.page-back-link:hover {
+  background: #F9FAFB;
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  transform: translateX(-2px);
 }
 
 /* Consistent focus ring for keyboard navigation */
