@@ -166,6 +166,7 @@ export default function EmployeesPage() {
   }
 
   return (
+       <>
     <CrudPage<EmployeeRow>
       title={t('nav.employees')}
       fields={fields}
@@ -220,12 +221,23 @@ export default function EmployeesPage() {
         </>
       )}
     />
-    <ConfirmDialog
-      isOpen={confirmDialog.isOpen}
-      action={confirmDialog.action}
-      itemName={confirmDialog.targetName}
-      onCancel={() => setConfirmDialog({ isOpen: false, action: 'delete', targetId: null, targetName: '' })}
-      onConfirm={handleConfirmDelete}
-    />
+         <ConfirmDialog
+        isOpen={confirmDialog.isOpen}
+        action={confirmDialog.action}
+        itemName={confirmDialog.targetName}
+        onCancel={() =>
+          setConfirmDialog({
+            isOpen: false,
+            action: 'delete',
+            targetId: null,
+            targetName: '',
+          })
+        }
+        onConfirm={handleConfirmDelete}
+      />
+    </>
   )
 }
+
+  
+
