@@ -90,6 +90,8 @@ function NavIcon({ name }: { name: NavIconName }) {
           <path d="M9 8h6M9 12h6M9 16h4" />
         </svg>
       )
+    default:
+      return null
   }
 }
 
