@@ -260,7 +260,7 @@
     "decision": "Decision",
     "pendingCount": "{{count}} schedules awaiting review.",
     "decisionPlaceholder": "Decision…",
-    "commentsPlaceholder": "Comments / rejection reason",
+    "commentsPlaceholder": "Add comment…",
     "chooseFirst": "Choose a decision first",
     "rejectionRequired": "A rejection reason is required",
     "commentsRequired": "Comments are required for rejection or change requests",

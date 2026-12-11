@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import {
   createApproval,
@@ -56,6 +57,66 @@ const decisionKey: Record<number, string> = {
   [ApprovalDecision.Approved]: 'status.approved',
   [ApprovalDecision.Rejected]: 'status.rejected',
   [ApprovalDecision.ChangesRequested]: 'status.changesRequested',
+}
+
+function ApprovalDecisionMenu({
+  value,
+  onChange,
+}: {
+  value: string
+  onChange: (value: string) => void
+}) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const [position, setPosition] = useState<{ top: number; left: number; width: number } | null>(null)
+  const wrapRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const options = [
+    { value: String(ApprovalDecision.Approved), label: t('schedules.approve') },
+    { value: String(ApprovalDecision.Rejected), label: t('schedules.reject') },
+    { value: String(ApprovalDecision.ChangesRequested), label: t('approvals.requestChanges') },
+  ]
+  const selected = options.find((option) => option.value === value)
+
+  useEffect(() => {
+    if (!open) return
+    const updatePosition = () => {
+      const rect = triggerRef.current?.getBoundingClientRect()
+      if (!rect) return
+      const width = Math.max(190, rect.width)
+      const top = rect.bottom + 4 + 150 > window.innerHeight && rect.top > 160 ? rect.top - 154 : rect.bottom + 4
+      setPosition({ top: Math.max(8, Math.min(top, window.innerHeight - 150)), left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)), width })
+    }
+    updatePosition()
+    const frame = window.requestAnimationFrame(updatePosition)
+    const outside = (event: MouseEvent) => {
+      const target = event.target as Node
+      if (!wrapRef.current?.contains(target) && !menuRef.current?.contains(target)) setOpen(false)
+    }
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false) }
+    document.addEventListener('mousedown', outside)
+    document.addEventListener('keydown', escape)
+    window.addEventListener('resize', updatePosition)
+    window.addEventListener('scroll', updatePosition, true)
+    return () => {
+      window.cancelAnimationFrame(frame)
+      document.removeEventListener('mousedown', outside)
+      document.removeEventListener('keydown', escape)
+      window.removeEventListener('resize', updatePosition)
+      window.removeEventListener('scroll', updatePosition, true)
+    }
+  }, [open])
+
+  return <div className="approval-decision-menu-wrap" ref={wrapRef}>
+    <button ref={triggerRef} type="button" className={`row-actions-trigger approval-decision-trigger ${open ? 'is-open' : ''}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((current) => !current)}>
+      <span>{selected?.label ?? t('approvals.decisionPlaceholder')}</span>
+      <svg className={`row-actions-chevron ${open ? 'is-open' : ''}`} viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m7.5 4.5 5.5 5.5-5.5 5.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+    </button>
+    {open && createPortal(<div ref={menuRef} className="row-actions-menu approval-decision-menu" role="menu" style={position ?? { top: -10000, left: -10000 }}>
+      {options.map((option) => <button key={option.value} type="button" role="menuitemradio" aria-checked={value === option.value} className={value === option.value ? 'is-selected' : ''} onClick={() => { onChange(option.value); setOpen(false) }}>{option.label}</button>)}
+    </div>, document.body)}
+  </div>
 }
 
 export default function ApprovalsPage() {
@@ -388,7 +449,7 @@ export default function ApprovalsPage() {
     const cfg = roleConfig[role]
     const errKey = `${s.id}:${role}`
     return isPending ? (
-      <div className="min-w-[180px]">
+      <div className="approval-assignment-wrap">
         <MultiSelectDropdown
           employees={cfg.eligible}
           selected={cfg.selections[s.id] ?? []}
@@ -424,39 +485,26 @@ export default function ApprovalsPage() {
     d: { decision: string; comments: string },
   ) =>
     isPending ? (
-      <div className="flex flex-col gap-2 min-w-[220px]">
-        <div className="flex gap-2">
-          <select
+      <div className="approval-decision-controls">
+        <div className="approval-decision-row">
+          <ApprovalDecisionMenu
             value={d.decision}
-            onChange={(e) =>
-              setDecisions({
-                ...decisions,
-                [s.id]: { ...d, decision: e.target.value },
-              })
-            }
-            className="flex-1 min-w-0 border border-slate-300 rounded-lg px-2 py-1.5 text-sm"
-          >
-            <option value="">{t('approvals.decisionPlaceholder')}</option>
-            <option value={ApprovalDecision.Approved}>
-              {t('schedules.approve')}
-            </option>
-            <option value={ApprovalDecision.Rejected}>
-              {t('schedules.reject')}
-            </option>
-            <option value={ApprovalDecision.ChangesRequested}>
-              {t('approvals.requestChanges')}
-            </option>
-          </select>
+            onChange={(decision) => setDecisions({ ...decisions, [s.id]: { ...d, decision } })}
+          />
           <button
             onClick={() => decide(s.id)}
             disabled={savingId === s.id}
-            className="app-button app-button--primary app-button--small"
+            className="app-button app-button--primary app-button--small approval-decision-save"
+            aria-label={t('common.save')}
+            title={t('common.save')}
           >
-            {savingId === s.id ? '…' : t('common.save')}
+            {savingId === s.id ? '…' : <><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10.5 8 14l8-8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg><span className="sr-only">{t('common.save')}</span></>}
           </button>
         </div>
         <input
           type="text"
+          aria-label={t('approvals.commentsPlaceholder')}
+          title={t('approvals.commentsRequired')}
           placeholder={t('approvals.commentsPlaceholder')}
           value={d.comments}
           onChange={(e) =>
@@ -469,7 +517,7 @@ export default function ApprovalsPage() {
         />
       </div>
     ) : (
-      <div className="min-w-[160px]">
+      <div className="approval-decision-readonly">
         <span
           className={`status-pill ${statusStyle[s.status] ?? 'status-pill--draft'}`}
         >
@@ -630,32 +678,36 @@ export default function ApprovalsPage() {
 
       <div className="surface-card table-scroll desktop-table-wrap">
         <table className="data-table approvals-table">
+          <colgroup>
+            <col className="approval-col-program" />
+            <col className="approval-col-location" />
+            <col className="approval-col-time" />
+            <col className="approval-col-team" />
+            <col className="approval-col-assign" />
+            <col className="approval-col-assign" />
+            <col className="approval-col-decision" />
+          </colgroup>
           <thead className="bg-slate-50 border-b border-slate-200">
             <tr>
-              <th className="text-left px-3 py-2 font-medium text-slate-600">#</th>
               <th className="text-left px-3 py-2 font-medium text-slate-600">{t('schedules.program')}</th>
-              <th className="text-left px-3 py-2 font-medium text-slate-600">{t('schedules.workContent')}</th>
               <th className="text-left px-3 py-2 font-medium text-slate-600">{t('schedules.location')}</th>
               <th className="text-left px-3 py-2 font-medium text-slate-600">{t('schedules.time')}</th>
-              <th className="text-left px-3 py-2 font-medium text-slate-600">{t('schedules.reporter')}</th>
-              <th className="text-left px-3 py-2 font-medium text-slate-600">{t('schedules.cameraman')}</th>
-              <th className="text-left px-3 py-2 font-medium text-slate-600">{t('schedules.director')}</th>
+              <th className="text-left px-3 py-2 font-medium text-slate-600">{t('schedules.productionTeam')}</th>
               <th className="text-left px-3 py-2 font-medium text-slate-600">{t('approvals.assignCameramen')}</th>
               <th className="text-left px-3 py-2 font-medium text-slate-600">{t('approvals.assignDirectors')}</th>
-              <th className="text-left px-3 py-2 font-medium text-slate-600">{t('schedules.preparedBy')}</th>
               <th className="text-left px-3 py-2 font-medium text-slate-600">{t('approvals.decision')}</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={12} className="px-4 py-6 text-center text-slate-500">
+                <td colSpan={7} className="px-4 py-6 text-center text-slate-500">
                   {t('common.loading')}
                 </td>
               </tr>
             ) : visiblePending.length === 0 ? (
               <tr>
-                <td colSpan={12}>
+                <td colSpan={7}>
                   <div className="table-empty-state" role="status">
                     <span className="table-empty-mark" aria-hidden="true"><img src="/mk-logo.png" alt="" /></span>
                     <span>
@@ -671,7 +723,7 @@ export default function ApprovalsPage() {
                 <Fragment key={g.key}>
                   <tr className="bg-slate-100">
                     <td
-                      colSpan={12}
+                      colSpan={7}
                       className="px-3 py-1.5 text-xs font-semibold text-slate-600"
                     >
                       {weekdaysFull[ecWeekdayIndex(g.ec)]}, {ecLabel(g.ec, monthNames)}
@@ -688,22 +740,20 @@ export default function ApprovalsPage() {
                 const isPending = s.status === ScheduleStatus.Pending
                 return (
                   <tr key={s.id} className="border-b border-gray-100 align-top">
-                    <td className="px-3 py-2 text-slate-800">{idx + 1}</td>
-                    <td className="px-3 py-2 text-slate-800">
-                      {s.programTitle ?? `#${s.programId}`}
+                    <td className="approval-program-cell">
+                      <div className="approval-program-heading"><span className="approval-row-number">{idx + 1}</span><strong>{s.programTitle ?? `#${s.programId}`}</strong></div>
+                      <div className="approval-work-content">{s.workContent ?? '—'}</div>
+                      <div className="approval-prepared-by"><span>{t('schedules.preparedBy')}</span><strong>{s.preparedBy ?? '—'}</strong></div>
                     </td>
-                    <td className="px-3 py-2 text-slate-800">
-                      {s.workContent ?? '—'}
-                    </td>
-                    <td className="px-3 py-2 text-slate-800">
+                    <td className="approval-location-cell">
                       {s.locationName ?? `#${s.locationId}`}
                     </td>
-                    <td className="px-3 py-2 text-slate-800 whitespace-nowrap">
+                    <td className="approval-time-cell">
                       {(() => {
                         const ec = scheduleEcDate(s.startTime, s.ethiopianDate)
                         return (
                           <>
-                            <div className="text-xs text-slate-500">
+                            <div className="approval-time-date">
                               {weekdaysFull[ecWeekdayIndex(ec)]},{' '}
                               {ecLabel(ec, monthNames)}
                             </div>
@@ -716,23 +766,18 @@ export default function ApprovalsPage() {
                         )
                       })()}
                     </td>
-                    <td className="px-3 py-2 text-slate-800">
-                      {reporters || '—'}
-                    </td>
-                    <td className="px-3 py-2 text-slate-800">
-                      {cameramen || '—'}
-                    </td>
-                    <td className="px-3 py-2 text-slate-800">
-                      {directors || '—'}
+                    <td className="approval-team-cell">
+                      <div className="approval-team-list">
+                        <div><span>{t('schedules.reporter')}</span><strong>{reporters || '—'}</strong></div>
+                        <div><span>{t('schedules.cameraman')}</span><strong>{cameramen || '—'}</strong></div>
+                        <div><span>{t('schedules.director')}</span><strong>{directors || '—'}</strong></div>
+                      </div>
                     </td>
                     <td className="px-3 py-2">
                       {renderCrewAssignment(s, PersonnelRole.Cameraman, isPending)}
                     </td>
                     <td className="px-3 py-2">
                       {renderCrewAssignment(s, PersonnelRole.Director, isPending)}
-                    </td>
-                    <td className="px-3 py-2 text-slate-800">
-                      {s.preparedBy ?? '—'}
                     </td>
                     <td className="px-3 py-2">
                       {renderDecisionControl(s, isPending, d)}
