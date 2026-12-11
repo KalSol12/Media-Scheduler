@@ -560,10 +560,11 @@ public class SchedulesController : ControllerBase
         // Admin can delete any status
         if (!IsAdmin)
         {
-            if (entry.Status != ScheduleStatus.Draft
-                && entry.Status != ScheduleStatus.ChangesRequested
-                && entry.Status != ScheduleStatus.Pending)
-                return BadRequest(new { message = "Only Draft, ChangesRequested, or Pending schedules can be deleted" });
+           if (entry.Status != ScheduleStatus.Draft
+    && entry.Status != ScheduleStatus.ChangesRequested
+    && entry.Status != ScheduleStatus.Pending
+    && entry.Status != ScheduleStatus.Withdrawn)
+    return BadRequest(new { message = "Only Draft, ChangesRequested, Pending, or Withdrawn schedules can be deleted" });
         }
         if (!IsOwnerOrAdmin(entry, CurrentUserId, IsAdmin))
             return Forbid();

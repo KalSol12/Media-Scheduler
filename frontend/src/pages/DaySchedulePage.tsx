@@ -204,7 +204,8 @@ export default function DaySchedulePage() {
     // Admin can edit/delete any status
     return s.status === ScheduleStatus.Draft ||
       s.status === ScheduleStatus.ChangesRequested ||
-      s.status === ScheduleStatus.Pending
+      s.status === ScheduleStatus.Pending ||
+      s.status === ScheduleStatus.Withdrawn
   }
 
   const weekdaysFull = t('calendar.weekdays', {
