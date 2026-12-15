@@ -508,12 +508,6 @@ export default function CrudPage<T extends { id: number }>({
           <h1>{title}</h1>
           <p className="page-subtitle">{t('crud.recordsCount', { count: rows.length })}</p>
         </div>
-        {!(formIntro && showForm) && (
-          <button onClick={startCreate} className="app-button app-button--primary">
-            <span aria-hidden="true">+</span>
-            {t('crud.addNew')}
-          </button>
-        )}
       </div>
 
       {error && (
@@ -579,7 +573,15 @@ export default function CrudPage<T extends { id: number }>({
         )
       )}
 
-<div className="table-toolbar"><TableSearch value={tableSearch} onChange={(value) => { setTableSearch(value); setTablePage(1) }} /></div>
+<div className="filter-toolbar crud-toolbar">
+  <TableSearch value={tableSearch} onChange={(value) => { setTableSearch(value); setTablePage(1) }} />
+  {!(formIntro && showForm) && (
+    <button onClick={startCreate} className="app-button app-button--primary crud-toolbar-add">
+      <span aria-hidden="true">+</span>
+      {t('crud.addNew')}
+    </button>
+  )}
+</div>
       <div className="mobile-card-list">
         {loading ? (
           <div className="surface-card mobile-card-empty">{t('common.loading')}</div>
