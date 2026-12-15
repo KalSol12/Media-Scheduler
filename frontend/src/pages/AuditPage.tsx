@@ -12,12 +12,24 @@ export default function AuditPage() {
   const [entityType, setEntityType] = useState('')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
+  const [sortKey, setSortKey] = useState('performedAt')
   const [sortDesc, setSortDesc] = useState(true)
   const pageSize = 10
   const filteredLogs = useMemo(() => {
     const query = search.trim().toLocaleLowerCase()
-    return logs.filter((log) => !query || [log.action, log.entityType, log.entityId, log.performedBy, log.details].join(' ').toLocaleLowerCase().includes(query)).sort((a, b) => (new Date(a.performedAt).getTime() - new Date(b.performedAt).getTime()) * (sortDesc ? -1 : 1))
-  }, [logs, search, sortDesc])
+    const sortValue = (log: AuditLog) =>
+      sortKey === 'performedAt'
+        ? new Date(log.performedAt).getTime()
+        : sortKey === 'entity'
+          ? `${log.entityType} #${log.entityId}`.toLocaleLowerCase()
+          : String((log as unknown as Record<string, unknown>)[sortKey] ?? '').toLocaleLowerCase()
+    return logs.filter((log) => !query || [log.action, log.entityType, log.entityId, log.performedBy, log.details].join(' ').toLocaleLowerCase().includes(query)).sort((a, b) => {
+      const va = sortValue(a)
+      const vb = sortValue(b)
+      if (typeof va === 'number' && typeof vb === 'number') return (va - vb) * (sortDesc ? -1 : 1)
+      return String(va).localeCompare(String(vb), undefined, { numeric: true, sensitivity: 'base' }) * (sortDesc ? -1 : 1)
+    })
+  }, [logs, search, sortKey, sortDesc])
   const pageLogs = filteredLogs.slice((page - 1) * pageSize, page * pageSize)
 
   const refresh = useCallback(async () => {
@@ -42,24 +54,26 @@ export default function AuditPage() {
           <p className="page-eyebrow">{t('nav.management')}</p>
           <h1>{t('pages.audit')}</h1>
         </div>
-        <div className="audit-filter">
-          <FilterDropdown
-            label={t('audit.entity')}
-            icon={<AuditFilterIcon />}
-            value={entityType}
-            options={[
-              { value: 'Schedule', label: t('audit.schedule') },
-              { value: 'Employee', label: t('audit.employee') },
-            ]}
-            allLabel={t('audit.allEntities')}
-            onChange={setEntityType}
-          />
-        </div>
       </div>
 
       {error && <div role="alert" className="app-alert app-alert--error">{error}</div>}
 
-<div className="table-toolbar"><TableSearch value={search} onChange={(value) => { setSearch(value); setPage(1) }} /></div>
+<div className="filter-toolbar audit-toolbar">
+  <TableSearch value={search} onChange={(value) => { setSearch(value); setPage(1) }} />
+  <div className="audit-filter">
+    <FilterDropdown
+      label={t('audit.entity')}
+      icon={<AuditFilterIcon />}
+      value={entityType}
+      options={[
+        { value: 'Schedule', label: t('audit.schedule') },
+        { value: 'Employee', label: t('audit.employee') },
+      ]}
+      allLabel={t('audit.allEntities')}
+      onChange={setEntityType}
+    />
+  </div>
+</div>
 
       <div className="mobile-card-list">
         {loading ? (
@@ -102,10 +116,10 @@ export default function AuditPage() {
         <table className="data-table">
           <thead>
             <tr>
-              <th><button type="button" className="table-sort-trigger" onClick={() => setSortDesc((value) => !value)}>{t('audit.time')} {sortDesc ? '↓' : '↑'}</button></th>
-              <th>{t('audit.entity')}</th>
-              <th>{t('audit.action')}</th>
-              <th>{t('audit.performedBy')}</th>
+              <th><button type="button" className="table-sort-trigger" onClick={() => { setSortDesc((v) => sortKey === 'performedAt' ? !v : false); setSortKey('performedAt') }}>{t('audit.time')} {sortKey === 'performedAt' ? (sortDesc ? '↓' : '↑') : '↕'}</button></th>
+              <th><button type="button" className="table-sort-trigger" onClick={() => { setSortDesc((v) => sortKey === 'entity' ? !v : false); setSortKey('entity') }}>{t('audit.entity')} {sortKey === 'entity' ? (sortDesc ? '↓' : '↑') : '↕'}</button></th>
+              <th><button type="button" className="table-sort-trigger" onClick={() => { setSortDesc((v) => sortKey === 'action' ? !v : false); setSortKey('action') }}>{t('audit.action')} {sortKey === 'action' ? (sortDesc ? '↓' : '↑') : '↕'}</button></th>
+              <th><button type="button" className="table-sort-trigger" onClick={() => { setSortDesc((v) => sortKey === 'performedBy' ? !v : false); setSortKey('performedBy') }}>{t('audit.performedBy')} {sortKey === 'performedBy' ? (sortDesc ? '↓' : '↑') : '↕'}</button></th>
               <th>{t('audit.details')}</th>
             </tr>
           </thead>
