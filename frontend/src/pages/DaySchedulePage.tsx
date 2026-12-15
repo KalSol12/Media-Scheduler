@@ -89,6 +89,8 @@ export default function DaySchedulePage() {
   const [statusFilter, setStatusFilter] = useState<number | null>(null)
   const [tableSearch, setTableSearch] = useState('')
   const [tablePage, setTablePage] = useState(1)
+  const [tableSort, setTableSort] = useState('time')
+  const [tableSortDesc, setTableSortDesc] = useState(false)
   const tablePageSize = 10
   const [commentTarget, setCommentTarget] = useState<{ id: number; action: 'submit' | 'withdraw' } | null>(null)
   const [comment, setComment] = useState('')
@@ -222,8 +224,21 @@ export default function DaySchedulePage() {
   )
   const filteredSchedules = useMemo(() => {
     const query = tableSearch.trim().toLocaleLowerCase()
-    return daySchedules.filter((s) => !query || [s.programTitle, s.workContent, s.locationName, reporterNames(s), cameramanNames(s), directorNames(s), s.preparedBy, s.statusComment].join(' ').toLocaleLowerCase().includes(query))
-  }, [daySchedules, tableSearch])
+    const filtered = daySchedules.filter((s) => !query || [s.programTitle, s.workContent, s.locationName, reporterNames(s), cameramanNames(s), directorNames(s), s.preparedBy, s.statusComment].join(' ').toLocaleLowerCase().includes(query))
+    const sortValue = (s: DailyScheduleEntryDto) =>
+      tableSort === 'program'
+        ? (s.programTitle ?? '').toLocaleLowerCase()
+        : tableSort === 'location'
+          ? (s.locationName ?? '').toLocaleLowerCase()
+          : tableSort === 'status'
+            ? String(s.status)
+            : s.startTime
+    return [...filtered].sort(
+      (a, b) =>
+        sortValue(a).localeCompare(sortValue(b), undefined, { numeric: true, sensitivity: 'base' }) *
+        (tableSortDesc ? -1 : 1),
+    )
+  }, [daySchedules, tableSearch, tableSort, tableSortDesc])
   const pageSchedules = filteredSchedules.slice((tablePage - 1) * tablePageSize, tablePage * tablePageSize)
 
   // Summary: total entries + count per status
@@ -327,37 +342,40 @@ export default function DaySchedulePage() {
         </div>
       </div>
 
-      {/* Day summary: total entries + per-status counts */}
+      {/* Day summary: total entries + per-status stat cards */}
       {!loading && (
-        <div className="day-summary">
-          <span className="font-medium text-slate-700">
-            {t('daySchedule.totalEntries', { count: daySchedules.length })}
-          </span>
+        <div className="approval-stat-grid day-stat-grid">
+          <div className="approval-stat-card approval-stat--total">
+            <span className="approval-stat-value">{daySchedules.length}</span>
+            <span className="approval-stat-label">{t('daySchedule.totalLabel')}</span>
+          </div>
           {Object.keys(statusKey).map((v) => {
             const count = statusCounts[Number(v)] ?? 0
             if (count === 0) return null
             return (
-              <span
-                key={v}
-                className={`px-2 py-0.5 rounded-full text-xs font-medium ${statusStyle[Number(v)]}`}
-              >
-                {t(statusKey[Number(v)])}: {count}
-              </span>
+              <div key={v} className={`approval-stat-card day-stat--${statusStyle[Number(v)]}`}>
+                <span className="approval-stat-value">{count}</span>
+                <span className="approval-stat-label">{t(statusKey[Number(v)])}</span>
+              </div>
             )
           })}
-          <div className="day-summary-filter">
-            <FilterDropdown
-              label={t('schedules.status')}
-              icon={<StatusFilterIcon />}
-              value={statusFilter === null ? '' : String(statusFilter)}
-              options={Object.keys(statusKey).map((v) => ({
-                value: v,
-                label: t(statusKey[Number(v)]),
-              }))}
-              allLabel={t('calendar.allStatuses')}
-              onChange={(next) => { setStatusFilter(next === '' ? null : Number(next)); setTablePage(1) }}
-            />
-          </div>
+        </div>
+      )}
+
+      {!loading && (
+        <div className="filter-toolbar day-schedule-filters">
+          <TableSearch value={tableSearch} onChange={(value) => { setTableSearch(value); setTablePage(1) }} />
+          <FilterDropdown
+            label={t('schedules.status')}
+            icon={<StatusFilterIcon />}
+            value={statusFilter === null ? '' : String(statusFilter)}
+            options={Object.keys(statusKey).map((v) => ({
+              value: v,
+              label: t(statusKey[Number(v)]),
+            }))}
+            allLabel={t('calendar.allStatuses')}
+            onChange={(next) => { setStatusFilter(next === '' ? null : Number(next)); setTablePage(1) }}
+          />
         </div>
       )}
 
@@ -425,7 +443,6 @@ export default function DaySchedulePage() {
         </div>
       )}
 
-<div className="table-toolbar"><TableSearch value={tableSearch} onChange={(value) => { setTableSearch(value); setTablePage(1) }} /></div>
       <div className="mobile-card-list">
         {loading ? (
           <div className="surface-card mobile-card-empty">{t('common.loading')}</div>
@@ -507,19 +524,19 @@ export default function DaySchedulePage() {
           <thead className="bg-slate-50 border-b border-slate-200">
             <tr>
               <th className="text-left px-3 py-2 font-medium text-slate-600">
-                {t('schedules.contentProgram')}
+                <button type="button" className="table-sort-trigger" onClick={() => { setTableSortDesc((v) => tableSort === 'program' ? !v : false); setTableSort('program') }}>{t('schedules.contentProgram')} {tableSort === 'program' ? (tableSortDesc ? '↓' : '↑') : '↕'}</button>
               </th>
               <th className="text-left px-3 py-2 font-medium text-slate-600">
-                {t('schedules.location')}
+                <button type="button" className="table-sort-trigger" onClick={() => { setTableSortDesc((v) => tableSort === 'location' ? !v : false); setTableSort('location') }}>{t('schedules.location')} {tableSort === 'location' ? (tableSortDesc ? '↓' : '↑') : '↕'}</button>
               </th>
               <th className="text-left px-3 py-2 font-medium text-slate-600">
-                {t('schedules.time')}
+                <button type="button" className="table-sort-trigger" onClick={() => { setTableSortDesc((v) => tableSort === 'time' ? !v : false); setTableSort('time') }}>{t('schedules.time')} {tableSort === 'time' ? (tableSortDesc ? '↓' : '↑') : '↕'}</button>
               </th>
               <th className="text-left px-3 py-2 font-medium text-slate-600">
                 {t('schedules.productionTeam')}
               </th>
               <th className="text-left px-3 py-2 font-medium text-slate-600">
-                {t('schedules.status')}
+                <button type="button" className="table-sort-trigger" onClick={() => { setTableSortDesc((v) => tableSort === 'status' ? !v : false); setTableSort('status') }}>{t('schedules.status')} {tableSort === 'status' ? (tableSortDesc ? '↓' : '↑') : '↕'}</button>
               </th>
               <th className="text-left px-3 py-2 font-medium text-slate-600">
                 {t('common.actions')}
