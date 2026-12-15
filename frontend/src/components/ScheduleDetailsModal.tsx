@@ -39,86 +39,115 @@ export default function ScheduleDetailsModal({
     (p) => p.role === PersonnelRole.Director,
   )
 
-  const names = (list: typeof reporters) =>
-    list.map((p) => p.employeeName ?? `#${p.employeeRoleAssignmentId}`).join(', ') || '—'
+  const ec = scheduleEcDate(s.startTime, s.ethiopianDate)
+  const statusTone =
+    s.status === 2
+      ? 'status-pill--approved'
+      : s.status === 3
+        ? 'status-pill--rejected'
+        : s.status === 1
+          ? 'status-pill--pending'
+          : s.status === 5
+            ? 'status-pill--changes'
+            : 'status-pill--draft'
 
   return (
     <Modal
       title={t('schedules.details')}
       closeLabel={t('common.close')}
-      size="details"
+      size="form"
       onClose={onClose}
     >
-      <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-[140px_1fr]">
-        <dt className="text-slate-500">{t('schedules.program')}</dt>
-        <dd className="text-slate-900">{s.programTitle ?? `#${s.programId}`}</dd>
-
-        <dt className="text-slate-500">{t('schedules.workContent')}</dt>
-        <dd className="text-slate-900">{s.workContent ?? '—'}</dd>
-
-        <dt className="text-slate-500">{t('schedules.ethiopianDate')}</dt>
-        <dd className="text-slate-900">
-          {(() => {
-            const ec = scheduleEcDate(s.startTime, s.ethiopianDate)
-            return `${weekdaysFull[ecWeekdayIndex(ec)]}, ${ecLabel(ec, monthNames)}`
-          })()}
-        </dd>
-
-        <dt className="text-slate-500">{t('schedules.time')}</dt>
-        <dd className="text-slate-900">
-          {ethiopianRange(s.startTime, s.endTime, timePeriodLabels)}
-        </dd>
-
-        <dt className="text-slate-500">{t('schedules.location')}</dt>
-        <dd className="text-slate-900">{s.locationName ?? `#${s.locationId}`}</dd>
-
-        <dt className="text-slate-500">{t('schedules.preparedBy')}</dt>
-        <dd className="text-slate-900">{s.preparedBy ?? '—'}</dd>
-
-        <dt className="text-slate-500">{t('schedules.status')}</dt>
-        <dd>
-          <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-slate-700">
+      <div className="user-details-card schedule-details-card">
+        <div className="user-details-hero">
+          <span className="user-details-avatar" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <rect x="3" y="4" width="18" height="17" rx="3" stroke="currentColor" strokeWidth="1.7" />
+              <path d="M8 2v4M16 2v4M3 10h18M8 14h3M8 17h5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+            </svg>
+          </span>
+          <div className="user-details-identity">
+            <h3>{s.programTitle ?? `#${s.programId}`}</h3>
+            <p>{s.workContent ?? '—'}</p>
+          </div>
+          <span className="schedule-details-time" title={t('schedules.registered')}>
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="12" cy="12" r="8.4" stroke="currentColor" strokeWidth="1.7" />
+              <path d="M12 7.6V12l2.9 1.9" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+            </svg>
+            {new Date(s.createdAt).toLocaleString()}
+          </span>
+          <span className={`user-account-status-badge schedule-details-status ${statusTone}`}>
             {statusLabel(s.status, t)}
           </span>
-          {s.statusComment && (
-            <div className="text-xs text-slate-500 mt-1">
-              {t('schedules.comments')}: {s.statusComment}
-            </div>
-          )}
-        </dd>
-
-        <dt className="text-slate-500">{t('schedules.reporter')}</dt>
-        <dd className="text-slate-900">{names(reporters)}</dd>
-
-        <dt className="text-slate-500">{t('schedules.cameraman')}</dt>
-        <dd className="text-slate-900">{names(cameramen)}</dd>
-
-        <dt className="text-slate-500">{t('schedules.director')}</dt>
-        <dd className="text-slate-900">{names(directors)}</dd>
-      </dl>
-
-      {s.approval && (
-        <div className="mt-4 p-3 bg-gray-50 rounded-md text-sm">
-          <div className="font-medium text-slate-700 mb-1">
-            {t('print.review')}
-          </div>
-          <div className="text-slate-900">
-            {s.approval.decision === 1
-              ? t('status.approved')
-              : s.approval.decision === 2
-                ? t('status.rejected')
-                : s.approval.decision === 3
-                  ? t('status.changesRequested')
-                  : `#${s.approval.decision}`}
-            {s.approval.comments && (
-              <span className="text-slate-600"> — {s.approval.comments}</span>
-            )}
-          </div>
-          <div className="text-xs text-slate-400 mt-1">
-            {new Date(s.approval.decidedAt).toLocaleString()}
-          </div>
         </div>
-      )}
+
+        <section className="user-details-section">
+          <div className="user-account-section-heading">
+            <h3>{t('schedules.scheduleInformation')}</h3>
+          </div>
+          <dl className="user-details-grid">
+            <div>
+              <dt>{t('schedules.ethiopianDate')}</dt>
+              <dd>{weekdaysFull[ecWeekdayIndex(ec)]}, {ecLabel(ec, monthNames)}</dd>
+            </div>
+            <div>
+              <dt>{t('schedules.time')}</dt>
+              <dd>{ethiopianRange(s.startTime, s.endTime, timePeriodLabels)}</dd>
+            </div>
+            <div>
+              <dt>{t('schedules.location')}</dt>
+              <dd>{s.locationName ?? `#${s.locationId}`}</dd>
+            </div>
+            <div>
+              <dt>{t('schedules.preparedBy')}</dt>
+              <dd>{s.preparedBy ?? '—'}</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section className="user-details-section user-details-access">
+          <h3>{t('schedules.productionTeam')}</h3>
+          <div className="user-details-role-grid">
+            <div>
+              <h4>{t('schedules.reporter')}</h4>
+              <div className="role-pill-group">
+                {reporters.length
+                  ? reporters.map((p) => (
+                      <span key={p.employeeRoleAssignmentId} className="role-pill role-pill--reporter">
+                        {p.employeeName ?? `#${p.employeeRoleAssignmentId}`}
+                      </span>
+                    ))
+                  : '—'}
+              </div>
+            </div>
+            <div>
+              <h4>{t('schedules.cameraman')}</h4>
+              <div className="role-pill-group">
+                {cameramen.length
+                  ? cameramen.map((p) => (
+                      <span key={p.employeeRoleAssignmentId} className="role-pill role-pill--cameraman">
+                        {p.employeeName ?? `#${p.employeeRoleAssignmentId}`}
+                      </span>
+                    ))
+                  : '—'}
+              </div>
+            </div>
+            <div>
+              <h4>{t('schedules.director')}</h4>
+              <div className="role-pill-group">
+                {directors.length
+                  ? directors.map((p) => (
+                      <span key={p.employeeRoleAssignmentId} className="role-pill role-pill--director">
+                        {p.employeeName ?? `#${p.employeeRoleAssignmentId}`}
+                      </span>
+                    ))
+                  : '—'}
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
     </Modal>
   )
 }
