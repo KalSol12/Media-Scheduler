@@ -1856,8 +1856,9 @@
 .calendar-page .calendar-mobile-agenda-main span { font-size: 12px; }
 .calendar-page .calendar-mobile-agenda-status { padding: 5px 9px; font-size: 10px; }
 .calendar-page .calendar-week-card { min-height: 380px; padding: 16px; border-color: #e1e7f0; border-radius: 16px; box-shadow: 0 5px 16px rgb(20 34 56 / .035); }
-.calendar-page .calendar-week-card:hover { transform: translateY(-2px); border-color: #bfc3f2; box-shadow: 0 12px 26px rgb(20 34 56 / .09); }
+.calendar-page .calendar-week-card:hover { border-color: #bfc3f2; box-shadow: 0 12px 26px rgb(20 34 56 / .09); }
 .calendar-page .calendar-week-card-title { margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid #edf0f5; color: #4d5b70; font-size: 12px; font-weight: 750; }
+.calendar-page .calendar-week-card-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .calendar-page .calendar-year-card { padding: 16px; gap: 12px; transition: transform 150ms ease, box-shadow 150ms ease, border-color 150ms ease; }
 .calendar-page .calendar-year-card:hover { transform: translateY(-2px); border-color: #c7c9f5; box-shadow: 0 12px 25px rgb(20 34 56 / .08); }
 .calendar-page .calendar-year-card-header { min-height: 42px; padding: 8px 11px; border-radius: 11px; font-size: 13px; }
@@ -1883,7 +1884,8 @@
 .table-sort-trigger:hover { color: var(--app-accent); }
 /* .table-pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 20px; color: var(--app-muted); font-size: 2rem; }
 .table-pagination > div { display: flex; align-items: center; gap: 9px; }
-.table-pagination button { padding: 6px 10px; color: #465266; background: #fff; border: 1px solid var(--app-line-strong); border-radius: var(--app-radius-sm); }
+.table-pagination button { display: grid; width: 30px; height: 30px; place-items: center; padding: 0; color: #465266; background: #fff; border: 1px solid var(--app-line-strong); border-radius: var(--app-radius-sm); }
+.table-pagination-chevron { display: block; width: 15px; height: 15px; }
 .table-pagination button:disabled { opacity: .45; } */
 
 .data-table .primary-cell {
@@ -4083,7 +4085,7 @@ background: #f0f4ff;
 .approvals-page .approval-col-location { width: 10%; }
 .approvals-page .approval-col-time { width: 11%; }
 .approvals-page .approval-col-team { width: 22%; }
-.approvals-page .approval-col-assign { width: 12%; }
+.approvals-page .approval-col-assign { width: 18%; }
 .approvals-page .approval-col-decision { width: 17%; }
 .approvals-page .approval-program-heading { display: flex; align-items: flex-start; gap: 8px; }
 .approvals-page .approval-row-number { display: inline-grid; width: 23px; height: 23px; flex: 0 0 23px; place-items: center; color: #65748b; background: #edf1f7; border-radius: 7px; font-size: 10px; font-weight: 750; font-variant-numeric: tabular-nums; }
@@ -4103,7 +4105,7 @@ background: #f0f4ff;
 .approvals-page .approval-assignment-wrap,
 .approvals-page .approval-assignment-wrap > .relative { width: 100%; min-width: 0; }
 .approvals-page .approval-decision-controls { display: grid; min-width: 0; gap: 6px; }
-.approvals-page .approval-decision-row { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr) 34px; gap: 5px; align-items: center; }
+.approvals-page .approval-decision-row { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); align-items: center; }
 .approvals-page .approval-decision-controls > input { width: 100%; min-width: 0; min-height: 36px; padding: 7px 9px; background: #fff; border: 1px solid #dce3ee; border-radius: 8px; font-size: 11px; }
 .approvals-page .approval-decision-trigger { width: 100%; min-width: 0; min-height: 38px; padding: 7px 9px; color: #344258; background: #fff; border-color: #d6deea; border-radius: 8px; font-size: 11px; font-weight: 650; }
 .approvals-page .approval-decision-trigger > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -4149,7 +4151,7 @@ background: #f0f4ff;
 .calendar-page .calendar-mobile-agenda-main span { font-size: 12px; }
 .calendar-page .calendar-mobile-agenda-status { padding: 5px 9px; font-size: 10px; }
 .calendar-page .calendar-week-card { min-height: 380px; padding: 12px; border-color: #e1e7f0; border-radius: 16px; box-shadow: 0 9px 16px rgb(20 34 56 / .035); }
-.calendar-page .calendar-week-card:hover { transform: translateY(-2px); border-color: #bfc3f2; box-shadow: 0 12px 26px rgb(20 34 56 / .09); }
+.calendar-page .calendar-week-card:hover { border-color: #bfc3f2; box-shadow: 0 12px 26px rgb(20 34 56 / .09); }
 
 .calendar-page .calendar-week-card-title {
   margin-bottom: 10px;
@@ -6508,6 +6510,7 @@ background: #f0f4ff;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
+  padding: 5px 3px 10px;
 }
 
 .calendar-month-grid {
@@ -8005,3 +8008,162 @@ background: #f0f4ff;
     box-shadow: none;
   }
 }
+
+/* ===== Stat cards (Approvals + Day schedule) ===== */
+.approval-stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.approval-stat-card { display: grid; gap: 2px; justify-items: start; padding: 12px 14px; text-align: left; background: #fff; border: 1px solid var(--app-line); border-left-width: 4px; border-radius: 13px; box-shadow: 0 2px 6px rgb(20 34 56 / .04); }
+.approval-stat-value { color: #1f304a; font-size: 22px; font-weight: 780; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.approval-stat-label { color: #7386a0; font-size: 10px; font-weight: 720; letter-spacing: .05em; text-transform: uppercase; }
+.approval-stat--pending { border-left-color: #e5b23c; background: #fdf6e6; }
+.approval-stat--pending .approval-stat-value { color: #93611a; }
+.approval-stat--approved { border-left-color: #2e9e82; background: #e7f6f0; }
+.approval-stat--approved .approval-stat-value { color: #167460; }
+.approval-stat--rejected { border-left-color: #d96b6b; background: #fceeee; }
+.approval-stat--rejected .approval-stat-value { color: #aa4141; }
+.approval-stat--total { border-left-color: #6c7fd8; background: #f0f2fd; }
+.approval-stat--total .approval-stat-value { color: #3d3fb5; }
+.day-stat-grid { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+.day-stat--status-pill--draft { border-left-color: #9aa5b5; background: #f1f3f7; }
+.day-stat--status-pill--draft .approval-stat-value { color: #667185; }
+.day-stat--status-pill--withdrawn { border-left-color: #9aa5b5; background: #f1f3f7; }
+.day-stat--status-pill--withdrawn .approval-stat-value { color: #667185; }
+.day-stat--status-pill--pending { border-left-color: #e5b23c; background: #fdf6e6; }
+.day-stat--status-pill--pending .approval-stat-value { color: #93611a; }
+.day-stat--status-pill--approved { border-left-color: #2e9e82; background: #e7f6f0; }
+.day-stat--status-pill--approved .approval-stat-value { color: #167460; }
+.day-stat--status-pill--rejected { border-left-color: #d96b6b; background: #fceeee; }
+.day-stat--status-pill--rejected .approval-stat-value { color: #aa4141; }
+.day-stat--status-pill--changes { border-left-color: #e09a2f; background: #fdf1e0; }
+.day-stat--status-pill--changes .approval-stat-value { color: #a35d24; }
+
+/* ===== Compact search inside filter-bar cards (search first) ===== */
+.approvals-filters .table-search,
+.day-schedule-filters .table-search { min-width: 0; flex: 1 1 190px; min-height: 38px; margin-right: auto; padding: 0 11px; }
+.approvals-filters .table-search input,
+.day-schedule-filters .table-search input { min-height: 32px !important; font-size: 12px !important; }
+.approvals-filters .table-search svg,
+.day-schedule-filters .table-search svg { width: 16px; height: 16px; }
+.crud-toolbar .table-search,
+.audit-toolbar .table-search { min-width: 0; flex: 1 1 220px; min-height: 38px; margin-right: auto; padding: 0 11px; }
+.crud-toolbar .table-search input,
+.audit-toolbar .table-search input { min-height: 32px !important; font-size: 12px !important; }
+.crud-toolbar .table-search svg,
+.audit-toolbar .table-search svg { width: 16px; height: 16px; }
+.crud-toolbar .crud-toolbar-add { flex: 0 0 auto; min-height: 38px; padding: 7px 14px; }
+
+/* ===== Crew popover: one trigger opens all role pickers ===== */
+.approvals-page .approval-crew-wrap { width: 100%; min-width: 0; }
+.approvals-page .approval-crew-trigger .approval-assign-count { margin-left: auto; }
+.approvals-page .approval-crew-trigger .approval-assign-count + .row-actions-chevron { margin-left: 0; }
+.approval-crew-menu { display: grid; gap: 8px; padding: 0 14px 14px; background: #fff; border: 1px solid #e1e6f0; border-radius: 15px; box-shadow: 0 10px 28px rgb(25 39 71 / 0.1); overflow: hidden; animation: miniCalIn 140ms ease-out; }
+.approval-crew-header { display: flex; align-items: center; gap: 11px; margin: 0 -14px 4px; padding: 13px 16px; background: linear-gradient(115deg, #f5f6ff 0%, #fbfcff 72%, #f0f7ff 100%); border-bottom: 1px solid #e8ebf5; }
+.approval-crew-avatar { display: grid; width: 38px; height: 38px; flex: 0 0 auto; place-items: center; color: #4b4fc4; background: #e8e9ff; border: 1px solid #d9dbff; border-radius: 12px; }
+.approval-crew-avatar svg { width: 20px; height: 20px; }
+.approval-crew-identity { flex: 1 1 auto; min-width: 0; }
+.approval-crew-identity h4 { margin: 0; color: #172033; font-size: 14px; font-weight: 720; letter-spacing: -.01em; }
+.approval-crew-identity p { margin: 2px 0 0; color: #778196; font-size: 11px; }
+.approval-crew-header .approval-assign-count { min-width: 19px; height: 19px; font-size: 10px; }
+.approval-crew-menu .approval-assign-block { display: grid; gap: 7px; margin: 0; padding: 11px 12px; background: #fafbfe; border: 1px solid #e5e9f1; border-radius: 10px; }
+.approval-crew-menu .approval-assign-head { display: flex; align-items: center; gap: 8px; }
+.approval-crew-menu .approval-assign-label { display: inline-flex; margin: 0; color: #536177; font-size: 11px; font-weight: 680; letter-spacing: .02em; text-transform: none; }
+.approvals-page .approval-assign-list { display: grid; gap: 4px; }
+.approvals-page .approval-assign-cell { min-width: 160px; }
+.approvals-page .approval-assign-block { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 2px 0; background: none; border: 0; border-radius: 0; }
+.approvals-page .approval-assign-label { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; color: #77859a; font-size: 9px; font-weight: 750; letter-spacing: .03em; text-transform: uppercase; }
+.approvals-page .approval-assign-count { display: inline-grid; min-width: 14px; height: 14px; place-items: center; padding: 0 4px; color: #3d3fb5; background: #eef0ff; border-radius: 999px; font-size: 8px; font-weight: 780; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.approvals-page .approval-assign-count:empty { display: none; }
+.approvals-page .approval-assign-block .approval-assignment-wrap { flex: 1 1 auto; min-width: 0; }
+.approvals-page .approval-assign-block .approval-assignment-wrap button { min-height: 29px; padding: 3px 8px; font-size: 10.5px; border-radius: 7px; }
+
+/* Decision trigger placeholder look */
+.approvals-page .approval-decision-trigger.is-placeholder > span:first-child { color: #93a0b3; font-weight: 550; }
+
+/* Keep the date-filter menu inside the viewport on the approvals toolbar */
+.approvals-filters .ec-date-dropdown-menu { left: auto; right: 0; }
+
+/* ===== Warning variant of the delete/confirm card ===== */
+.user-removal-card--warning .user-removal-illustration { background: #fdeccd; }
+.user-removal-card--warning .user-removal-illustration > span { color: #fff; background: #e09a2f; box-shadow: 0 5px 12px rgb(160 112 30 / .18); }
+.user-removal-card--warning .user-removal-confirm { color: #fff; background: var(--app-accent); border-color: var(--app-accent); box-shadow: 0 4px 10px rgb(88 89 214 / .22); }
+.user-removal-card--warning .user-removal-confirm:hover { background: #494ac4; border-color: #494ac4; }
+
+/* ===== Schedule details card (reuses the user details card layout) ===== */
+.schedule-details-status { margin-left: auto; }
+.schedule-details-status.status-pill--approved { color: #167460; background: #e0f4ed; }
+.schedule-details-status.status-pill--rejected { color: #aa4141; background: #fae8e7; }
+.schedule-details-status.status-pill--pending { color: #93611a; background: #fbf2df; }
+.schedule-details-status.status-pill--changes { color: #a35d24; background: #fff0e0; }
+.schedule-details-status.status-pill--draft { color: #667185; background: #edf0f4; }
+.schedule-details-review h3 { margin: 0 0 10px; color: #344258; font-size: 14px; font-weight: 700; }
+.schedule-details-comment { margin: 0 0 10px; padding: 10px 12px; color: #59667a; background: #f8fafc; border: 1px solid #e9edf4; border-radius: 9px; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.schedule-details-review .schedule-review-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.schedule-review-comments { color: #465368; font-size: 12px; overflow-wrap: anywhere; }
+.schedule-review-date { margin-left: auto; color: #8a95a8; font-size: 11px; }
+
+/* ===== Pagination: arrow-only buttons ===== */
+.table-pagination { min-height: 44px; align-items: center; }
+.table-pagination > div { align-items: center; gap: 12px; }
+.table-pagination > div > span { min-width: 64px; text-align: center; }
+.table-pagination button { display: grid; width: 34px; height: 34px; place-items: center; padding: 0; color: #465266; background: #eef1f6; border: 1px solid var(--app-line-strong); border-radius: 10px; transition: background-color 140ms ease, border-color 140ms ease; }
+.table-pagination button:hover:not(:disabled) { background: #e3e8f0; border-color: #c7d0df; }
+.table-pagination button:disabled { opacity: .45; }
+.table-pagination-chevron { display: block; width: 16px; height: 16px; }
+
+/* Week view day headers must never overflow their cards */
+.calendar-page .calendar-week-card .calendar-week-card-title,
+.calendar-week-card .calendar-week-card-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* ===== Custom checkbox UI (system-wide, matches dropdown design) ===== */
+/* Unprefixed: these checkboxes also appear inside portaled menus (document.body) */
+input[type='checkbox'] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 17px;
+  height: 17px;
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0;
+  background-color: #fff;
+  background-image: none;
+  border: 1.5px solid #cfd6e2;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+input[type='checkbox']:hover:not(:disabled):not(:checked) { border-color: #a8b3c7; background-color: #f8fafc; }
+input[type='checkbox']:checked {
+  background-color: var(--app-accent);
+  border-color: var(--app-accent);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 10'%3E%3Cpath d='m1.6 5.4 3 3 5.8-6.4' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 11px 9px;
+}
+input[type='checkbox']:focus-visible { outline: none; border-color: var(--app-accent); box-shadow: 0 0 0 3px rgb(88 89 214 / .18); }
+input[type='checkbox']:disabled { opacity: .5; cursor: not-allowed; }
+
+/* The user-account toggle keeps its own switch; only reset the hidden native input */
+.user-account-active-field input[type='checkbox'] {
+  appearance: none;
+  background-image: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* ===== Schedule details: production team in one row + time chip in hero ===== */
+.schedule-details-card .user-details-role-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.schedule-details-card .user-details-role-grid h4 { margin-bottom: 8px; }
+.schedule-details-time { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 5px; padding: 5px 10px; color: #3d506b; font-size: 11px; font-weight: 680; white-space: nowrap; background: #f4f6fb; border: 1px solid #e2e8f2; border-radius: 999px; }
+.schedule-details-time svg { width: 13px; height: 13px; color: #6f7fe0; }
+
+/* ===== Personnel pickers: checkbox behaviour without the visible box ===== */
+/* Selected rows read like the system's dropdown menus (soft accent tint), the
+   native input stays functional but has no box UI. */
+.approval-multiselect-menu label { position: relative; }
+.approval-multiselect-menu label input[type='checkbox'] { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
+.approval-multiselect-menu label:has(input:checked) { color: #3d3fb5; font-weight: 680; background: #f2f3ff; }
