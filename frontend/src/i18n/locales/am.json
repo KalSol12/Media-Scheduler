@@ -39,7 +39,8 @@
     "openSidebar": "የጎን ምናሌውን ክፈት",
     "closeSidebar": "የጎን ምናሌውን ዝጋ",
     "language": "ቋንቋ",
-    "print": "አትም"
+    "print": "አትም",
+    "ok": "እሺ"
   },
   "crud": {
     "addNew": "አዲስ ጨምር",
@@ -120,7 +121,7 @@
     "time": "ሰዓት",
     "location": "ቦታ",
     "section": "ክፍል",
-    "reporter": "ጋዜጠኛ",
+    "reporter": "ዘጋቢ",
     "cameraman": "ካሜራማን",
     "director": "ዳይሬክተር",
     "status": "ሁኔታ",
@@ -165,7 +166,9 @@
     "confirmWithdraw": "ይህን መርሐግብር ይመልሳል?",
     "submitCommentPrompt": "ለማጽደቂያ አማካሪ አማራጭ ማስታወሻ (ለማንም ባዶ ይተው):",
     "withdrawCommentPrompt": "ለመመለስ አማካሪ ምክንያት (ለማንም ባዶ ይተው):",
-    "commentPlaceholder": "ማስታወሻ ይጻፉ…"
+    "commentPlaceholder": "ማስታወሻ ይጻፉ…",
+    "scheduleInformation": "የመርሐግብር መረጃ",
+    "registered": "ተመዝግቧል"
   },
   "calendar": {
     "era": "ዓም",
@@ -213,7 +216,7 @@
       "መስከረም",
       "ጥቅምት",
       "ኅዳር",
-      "ታኅሳስ",
+      "ታኅሣሥ",
       "ጥር",
       "የካቲት",
       "መጋቢት",
@@ -281,7 +284,15 @@
     "assignDirectors": "ዳይሬክተሮችን ይመድቡ",
     "selectDirector": "ዳይሬክተር ይምረጡ…",
     "noDirectorsAvailable": "ምንም ዳይሬክተር አይገኝም",
-    "noActiveDirectorRole": "ሰራተኛው ንቁ የዳይሬክተር ሚና የለውም"
+    "noActiveDirectorRole": "ሰራተኛው ንቁ የዳይሬክተር ሚና የለውም",
+    "assignCrew": "የቡድን ምደባ",
+    "selectReporter": "ዘጋቢ ይምረጡ…",
+    "assignReporters": "ዘጋቢዎችን ይመድቡ",
+    "noActiveReporterRole": "ሰራተኛው ንቁ የዘጋቢ ሚና የለውም",
+    "rejectCommentPrompt": "ይህን መርሐግብር የመታገው ምክንያት (ያስፈልጋል፤)",
+    "changesCommentPrompt": "የሚያስፈልጉ ለውጦችን ይግለጹ (ያስፈልጋል፤)",
+    "approveConfirm": "ይህን መርሐግብር ({{program}}) ያጽድቁ?",
+    "approveCommentPrompt": "አማራጭ ማስታወሻ (ካልፈለጉ ይተዉ):"
   },
   "users": {
     "phoneNumber": "ስልክ ቁጥር",
@@ -338,13 +349,15 @@
     "employeeLinkedToMultipleAccounts": "ይህ ሰራተኛ ከብዙ የመግቢያ መለያዎች ጋር ተገናኝቷል። ከመሰረዝ በፊት የተደጋጋሚ ግንኙነቶቹን ያስተካክሉ።",
     "deleteBlocked": "ይህ ሰራተኛ በመርሐግብር ላይ ተመድቧል፤ መለያውን መሰረዝ አይቻልም።",
     "copyPassword": "ቅዳ",
-    "copied": "ተቀድቷል!"
+    "copied": "ተቀድቷል!",
+    "deleteBlockedTitle": "መለያውን መሰረዝ አይቻልም"
   },
   "daySchedule": {
     "closedBadge": "ተዘግቷል",
     "closeDate": "ቀኑን ዝጋ",
     "reopenDate": "ቀኑን ክፈት",
-    "totalEntries": "በዚህ ቀን {{count}} መርሐግብር(ዎች)"
+    "totalEntries": "በዚህ ቀን {{count}} መርሐግብር(ዎች)",
+    "totalLabel": "በዚህ ቀን መርሐግብሮች"
   },
   "print": {
     "review": "ግምገማ",
