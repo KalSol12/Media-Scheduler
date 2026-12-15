@@ -6,7 +6,6 @@ import {
   deleteUser,
   getEmployeeDeletionCheck,
   getEmployeeLinkIssues,
-  getUnlinkedEmployees,
   getUserRoles,
   getUsers,
   regenerateUserPassword,
@@ -248,7 +247,6 @@ export default function UsersPage() {
   const [userSortDesc, setUserSortDesc] = useState(false)
   const [userPage, setUserPage] = useState(1)
   const userPageSize = 10
-  const [unlinkedEmployees, setUnlinkedEmployees] = useState<Employee[]>([])
   const [linkIssues, setLinkIssues] = useState<EmployeeLinkIssue[]>([])
   const [loginRoles, setLoginRoles] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
@@ -257,6 +255,7 @@ export default function UsersPage() {
   const [editing, setEditing] = useState<AppUser | null>(null)
   const [viewing, setViewing] = useState<AppUser | null>(null)
   const [pendingDelete, setPendingDelete] = useState<AppUser | null>(null)
+  const [blockedDeleteMessage, setBlockedDeleteMessage] = useState<string | null>(null)
   const [form, setForm] = useState<UserForm>(emptyForm())
   const [saving, setSaving] = useState(false)
   const [checkingDelete, setCheckingDelete] = useState(false)
@@ -298,15 +297,13 @@ export default function UsersPage() {
     setLoading(true)
     setError(null)
     try {
-      const [u, r, employees, issues] = await Promise.all([
+      const [u, r, issues] = await Promise.all([
         getUsers(),
         getUserRoles(),
-        getUnlinkedEmployees(),
         getEmployeeLinkIssues(),
       ])
       setUsers(u)
       setLoginRoles(r)
-      setUnlinkedEmployees(employees)
       setLinkIssues(issues)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load')
@@ -369,11 +366,11 @@ export default function UsersPage() {
       if (user.employeeId !== null) {
         const check = await getEmployeeDeletionCheck(user.employeeId)
         if (check.hasScheduleAssignments) {
-          window.alert(t('users.deleteBlocked'))
+          setBlockedDeleteMessage(t('users.deleteBlocked'))
           return
         }
         if (check.linkedAccountCount > 1) {
-          window.alert(t('users.employeeLinkedToMultipleAccounts'))
+          setBlockedDeleteMessage(t('users.employeeLinkedToMultipleAccounts'))
           return
         }
         setPendingDelete(user)
@@ -512,10 +509,6 @@ export default function UsersPage() {
             {t('crud.recordsCount', { count: users.length })}
           </p>
         </div>
-        <button onClick={() => startCreate()} className="app-button app-button--primary">
-          <span aria-hidden="true">+</span>
-          {t('crud.addNew')}
-        </button>
       </div>
 
       {generatedPassword && (
@@ -578,42 +571,6 @@ export default function UsersPage() {
               </li>
             ))}
           </ul>
-        </section>
-      )}
-
-      {unlinkedEmployees.length > 0 && (
-        <section className="surface-card p-4" aria-labelledby="unlinked-employees-heading">
-          <div className="mb-3">
-            <h2 id="unlinked-employees-heading" className="text-base font-semibold text-slate-800">
-              {t('users.unlinkedEmployees')}
-            </h2>
-            <p className="text-sm text-slate-500 mt-1">
-              {t('users.unlinkedEmployeesHint')}
-            </p>
-          </div>
-          <div className="divide-y divide-slate-100">
-            {unlinkedEmployees.map((employee) => (
-              <div
-                key={employee.id}
-                className="flex flex-wrap items-center justify-between gap-3 py-3"
-              >
-                <div>
-                  <div className="font-medium text-slate-800">{employee.fullName}</div>
-                  <div className="text-sm text-slate-500">
-                    {employee.employeeCode}
-                    {!employee.isActive && ` · ${t('users.inactive')}`}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => startCreate(employee)}
-                  className="app-button app-button--secondary app-button--small"
-                >
-                  {t('users.createAccount')}
-                </button>
-              </div>
-            ))}
-          </div>
         </section>
       )}
 
@@ -825,7 +782,15 @@ export default function UsersPage() {
         </Modal>
       )}
 
-<div className="table-toolbar"><TableSearch value={userSearch} onChange={(value) => { setUserSearch(value); setUserPage(1) }} /></div>
+<div className="filter-toolbar crud-toolbar">
+  <TableSearch value={userSearch} onChange={(value) => { setUserSearch(value); setUserPage(1) }} />
+  {!showForm && (
+    <button onClick={() => startCreate()} className="app-button app-button--primary crud-toolbar-add">
+      <span aria-hidden="true">+</span>
+      {t('crud.addNew')}
+    </button>
+  )}
+</div>
       <div className="surface-card table-scroll desktop-table-wrap">
         <table className="data-table">
           <thead className="bg-slate-50 border-b border-slate-200">
@@ -964,6 +929,26 @@ export default function UsersPage() {
             </section>
 
           </div>
+        </Modal>
+      )}
+
+      {blockedDeleteMessage && (
+        <Modal
+          title={t('common.delete')}
+          closeLabel={t('common.close')}
+          size="details"
+          onClose={() => setBlockedDeleteMessage(null)}
+        >
+          <DeleteConfirmationCard
+            variant="warning"
+            showCancel={false}
+            title={t('users.deleteBlockedTitle')}
+            description={<p>{blockedDeleteMessage}</p>}
+            cancelLabel={t('common.cancel')}
+            confirmLabel={t('common.ok')}
+            onCancel={() => setBlockedDeleteMessage(null)}
+            onConfirm={() => setBlockedDeleteMessage(null)}
+          />
         </Modal>
       )}
 
