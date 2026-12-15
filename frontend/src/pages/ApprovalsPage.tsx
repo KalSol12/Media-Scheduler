@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import {
@@ -19,6 +19,7 @@ import {
   ecLabel,
   ecWeekdayIndex,
   ethiopianRange,
+  ethiopianToday,
   scheduleEcDate,
   sameEcDay,
   type EcDate,
@@ -57,6 +58,108 @@ const decisionKey: Record<number, string> = {
   [ApprovalDecision.Approved]: 'status.approved',
   [ApprovalDecision.Rejected]: 'status.rejected',
   [ApprovalDecision.ChangesRequested]: 'status.changesRequested',
+}
+
+function CrewAssignMenu({
+  roles,
+}: {
+  roles: {
+    role: PersonnelRole
+    label: string
+    employees: Employee[]
+    selected: string[]
+    saving: boolean
+    error: string
+    placeholder: string
+    emptyText: string
+    clearLabel: string
+    onChange: (value: string[]) => void
+  }[]
+}) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const [position, setPosition] = useState<{ top: number; left: number; width: number } | null>(null)
+  const wrapRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const totalSelected = roles.reduce((sum, r) => sum + r.selected.length, 0)
+  const menuHeight = 104 + roles.length * 90
+
+  useEffect(() => {
+    if (!open) return
+    const updatePosition = () => {
+      const rect = triggerRef.current?.getBoundingClientRect()
+      if (!rect) return
+      const width = Math.min(304, window.innerWidth - 24)
+      const spaceBelow = window.innerHeight - rect.bottom - 12
+      const spaceAbove = rect.top - 12
+      const openUp = spaceBelow < menuHeight && spaceAbove > spaceBelow
+      const top = openUp ? Math.max(8, rect.top - menuHeight - 4) : rect.bottom + 4
+      const left = Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8))
+      setPosition({ top, left, width })
+    }
+    updatePosition()
+    const frame = window.requestAnimationFrame(updatePosition)
+    const outside = (event: MouseEvent) => {
+      const target = event.target as Element | null
+      // The role pickers portal their option menus to document.body;
+      // clicking one must NOT count as clicking outside this card.
+      if (target?.closest?.('.approval-multiselect-menu')) return
+      if (!wrapRef.current?.contains(target as Node) && !menuRef.current?.contains(target as Node)) setOpen(false)
+    }
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false) }
+    document.addEventListener('mousedown', outside)
+    document.addEventListener('keydown', escape)
+    window.addEventListener('resize', updatePosition)
+    window.addEventListener('scroll', updatePosition, true)
+    return () => {
+      window.cancelAnimationFrame(frame)
+      document.removeEventListener('mousedown', outside)
+      document.removeEventListener('keydown', escape)
+      window.removeEventListener('scroll', updatePosition, true)
+    }
+  }, [open, menuHeight])
+
+  return <div className="approval-crew-wrap" ref={wrapRef}>
+    <button ref={triggerRef} type="button" className={`row-actions-trigger approval-crew-trigger ${open ? 'is-open' : ''}`} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((current) => !current)}>
+      <span>{t('approvals.assignCrew')}</span>
+      {totalSelected > 0 && <span className="approval-assign-count">{totalSelected}</span>}
+      <svg className={`row-actions-chevron ${open ? 'is-open' : ''}`} viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m7.5 4.5 5.5 5.5-5.5 5.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+    </button>
+    {open && createPortal(<div ref={menuRef} className="row-actions-menu approval-crew-menu" role="dialog" style={position ?? { top: -10000, left: -10000 }}>
+      <div className="approval-crew-header">
+        <span className="approval-crew-avatar" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M16 19v-1.6c0-1.6-1.6-2.9-3.6-2.9H7.6C5.6 14.5 4 15.8 4 17.4V19m6.2-9.4a3.1 3.1 0 1 0 0-6.2 3.1 3.1 0 0 0 0 6.2Zm7.3 9.4v-1.6c0-1.3-.9-2.4-2.2-2.7M13.9 3.7a3.1 3.1 0 0 1 0 5.8" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        </span>
+        <div className="approval-crew-identity">
+          <h4>{t('approvals.assignCrew')}</h4>
+          {totalSelected > 0 && <p>{t('approvals.selectedCount', { count: totalSelected })}</p>}
+        </div>
+      </div>
+      {roles.map((r) => {
+        return (
+          <div key={r.role} className="approval-assign-block">
+            <div className="approval-assign-head">
+              <span className="approval-assign-label">{r.label}</span>
+            </div>
+            <div className="approval-assignment-wrap">
+              <MultiSelectDropdown
+                employees={r.employees}
+                selected={r.selected}
+                disabled={r.saving}
+                placeholder={r.placeholder}
+                emptyText={r.emptyText}
+                clearLabel={r.clearLabel}
+                onChange={r.onChange}
+              />
+              {r.saving && <span className="text-xs text-slate-400">{t('common.saving')}</span>}
+              {r.error && <span className="text-xs text-red-600">{r.error}</span>}
+            </div>
+          </div>
+        )
+      })}
+    </div>, document.body)}
+  </div>
 }
 
 function ApprovalDecisionMenu({
@@ -109,7 +212,7 @@ function ApprovalDecisionMenu({
   }, [open])
 
   return <div className="approval-decision-menu-wrap" ref={wrapRef}>
-    <button ref={triggerRef} type="button" className={`row-actions-trigger approval-decision-trigger ${open ? 'is-open' : ''}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((current) => !current)}>
+    <button ref={triggerRef} type="button" className={`row-actions-trigger approval-decision-trigger ${open ? 'is-open' : ''} ${!value ? 'is-placeholder' : ''}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((current) => !current)}>
       <span>{selected?.label ?? t('approvals.decisionPlaceholder')}</span>
       <svg className={`row-actions-chevron ${open ? 'is-open' : ''}`} viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m7.5 4.5 5.5 5.5-5.5 5.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
     </button>
@@ -140,15 +243,19 @@ export default function ApprovalsPage() {
   const refreshSequence = useRef(0)
   const inFlightAssignments = useRef(new Set<string>())
   const [error, setError] = useState<string | null>(null)
-  const [decisions, setDecisions] = useState<
+  const [decisions] = useState<
     Record<number, { decision: string; comments: string }>
   >({})
-  const [savingId, setSavingId] = useState<number | null>(null)
+  const [commentTarget, setCommentTarget] = useState<{ schedule: DailyScheduleEntryDto; decision: number } | null>(null)
+  const [comment, setComment] = useState('')
   // Admin crew assignment: per-schedule selected employee ids, per role
   const [camSelections, setCamSelections] = useState<
     Record<number, string[]>
   >({})
   const [dirSelections, setDirSelections] = useState<
+    Record<number, string[]>
+  >({})
+  const [repSelections, setRepSelections] = useState<
     Record<number, string[]>
   >({})
   const [assigningKeys, setAssigningKeys] = useState<Record<string, boolean>>(
@@ -158,7 +265,7 @@ export default function ApprovalsPage() {
   const [approvalSearch, setApprovalSearch] = useState('')
   const [approvalPage, setApprovalPage] = useState(1)
   const approvalPageSize = 10
-  const [view, setView] = useState<'pending' | 'decided'>('pending')
+  const [view, setView] = useState<'pending' | 'decided' | 'rejected'>('pending')
   const [assignErrors, setAssignErrors] = useState<Record<string, string>>(
     {},
   )
@@ -215,42 +322,63 @@ export default function ApprovalsPage() {
     void refresh()
   }, [refresh])
 
-  const decide = async (scheduleId: number) => {
+  const todayEc = ethiopianToday()
+  const isToday = useCallback(
+    (s: DailyScheduleEntryDto) => {
+      const ec = scheduleEcDate(s.startTime, s.ethiopianDate)
+      return ec.year === todayEc.year && ec.month === todayEc.month && ec.day === todayEc.day
+    },
+    [todayEc.year, todayEc.month, todayEc.day],
+  )
+
+  const decide = async (
+    scheduleId: number,
+    decisionOverride?: string,
+    commentsOverride?: string,
+  ) => {
     const d = decisions[scheduleId] ?? { decision: '', comments: '' }
-    if (!d.decision) {
+    const decisionStr = decisionOverride ?? d.decision
+    const comments = commentsOverride ?? d.comments
+    if (!decisionStr) {
       setError(t('approvals.chooseFirst'))
       return
     }
-    const decision = Number(d.decision)
+    const decision = Number(decisionStr)
     if (
       (decision === ApprovalDecision.Rejected ||
         decision === ApprovalDecision.ChangesRequested) &&
-      !d.comments.trim()
+      !comments.trim()
     ) {
       setError(t('approvals.commentsRequired'))
       return
     }
-    setSavingId(scheduleId)
     setError(null)
     try {
       await createApproval({
         scheduleId,
-        decision: Number(d.decision),
-        comments: d.comments,
+        decision,
+        comments,
         decidedAt: new Date().toISOString(),
       })
       await refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Decision failed')
-    } finally {
-      setSavingId(null)
     }
+  }
+
+  const handleCommentConfirm = async () => {
+    if (!commentTarget) return
+    const { schedule, decision } = commentTarget
+    setCommentTarget(null)
+    await decide(schedule.id, String(decision), comment)
   }
 
   const viewItems = pending.filter((s) =>
     view === 'pending'
       ? s.status === ScheduleStatus.Pending
-      : s.status !== ScheduleStatus.Pending,
+      : view === 'rejected'
+        ? s.status === ScheduleStatus.Rejected
+        : s.status !== ScheduleStatus.Pending && s.status !== ScheduleStatus.Rejected,
   )
   const visiblePending = viewItems.filter(
     (s) => !dateFilter || sameEcDay(s.startTime, dateFilter, s.ethiopianDate),
@@ -259,8 +387,18 @@ export default function ApprovalsPage() {
     return !query || [s.programTitle, s.locationName, s.workContent, reporterNames(s), cameramanNames(s), directorNames(s), s.preparedBy].join(' ').toLocaleLowerCase().includes(query)
   })
 
+  const [approvalSort, setApprovalSort] = useState('time')
+  const [approvalSortDesc, setApprovalSortDesc] = useState(false)
+  const approvalSortValue = (s: DailyScheduleEntryDto, key: string) =>
+    key === 'program'
+      ? (s.programTitle ?? '').toLocaleLowerCase()
+      : key === 'location'
+        ? (s.locationName ?? '').toLocaleLowerCase()
+        : s.startTime
+
   // Group pending entries by Ethiopian calendar date (the "date bag"),
-  // sorted chronologically.
+  // sorted chronologically, with rows inside each group sorted by the
+  // chosen column.
   const approvalGroups = (() => {
     const sorted = [...visiblePending].sort((a, b) =>
       a.startTime.localeCompare(b.startTime),
@@ -273,6 +411,16 @@ export default function ApprovalsPage() {
       const last = groups[groups.length - 1]
       if (last && last.key === key) last.items.push(s)
       else groups.push({ key, ec, items: [s] })
+    }
+    for (const g of groups) {
+      g.items.sort(
+        (a, b) =>
+          approvalSortValue(a, approvalSort).localeCompare(
+            approvalSortValue(b, approvalSort),
+            undefined,
+            { numeric: true, sensitivity: 'base' },
+          ) * (approvalSortDesc ? -1 : 1),
+      )
     }
     return groups
   })()
@@ -292,6 +440,7 @@ export default function ApprovalsPage() {
     )
   const eligibleCameramen = eligibleForRole(PersonnelRole.Cameraman)
   const eligibleDirectors = eligibleForRole(PersonnelRole.Director)
+  const eligibleReporters = eligibleForRole(PersonnelRole.Reporter)
 
   // Diff-sync the selected crew set for one role against the schedule's
   // personnel rows
@@ -330,7 +479,9 @@ export default function ApprovalsPage() {
           throw new Error(
             role === PersonnelRole.Director
               ? t('approvals.noActiveDirectorRole')
-              : t('approvals.noActiveCameramanRole'),
+              : role === PersonnelRole.Reporter
+                ? t('approvals.noActiveReporterRole')
+                : t('approvals.noActiveCameramanRole'),
           )
         }
         await createSchedulePersonnel({
@@ -396,87 +547,56 @@ export default function ApprovalsPage() {
     )
   }
 
-  const roleConfig: Record<
-    PersonnelRole,
-    {
-      selections: Record<number, string[]>
-      setSelections: Dispatch<
-        SetStateAction<Record<number, string[]>>
-      >
-      eligible: Employee[]
-      placeholder: string
-      emptyText: string
-      label: string
-    }
-  > = {
-    [PersonnelRole.Cameraman]: {
-      selections: camSelections,
-      setSelections: setCamSelections,
-      eligible: eligibleCameramen,
-      placeholder:
-        eligibleCameramen.length === 0
-          ? t('approvals.noCameramenAvailable')
-          : t('approvals.selectCameraman'),
-      emptyText: t('approvals.noCameramenAvailable'),
-      label: t('approvals.assignCameramen'),
-    },
-    [PersonnelRole.Director]: {
-      selections: dirSelections,
-      setSelections: setDirSelections,
-      eligible: eligibleDirectors,
-      placeholder:
-        eligibleDirectors.length === 0
-          ? t('approvals.noDirectorsAvailable')
-          : t('approvals.selectDirector'),
-      emptyText: t('approvals.noDirectorsAvailable'),
-      label: t('approvals.assignDirectors'),
-    },
-    [PersonnelRole.Reporter]: {
-      selections: {},
-      setSelections: () => {},
-      eligible: [],
-      placeholder: '',
-      emptyText: '',
-      label: '',
-    },
-  }
-
   const renderCrewAssignment = (
     s: DailyScheduleEntryDto,
-    role: PersonnelRole,
     isPending: boolean,
+    crew: { reporters: string; cameramen: string; directors: string },
   ) => {
-    const cfg = roleConfig[role]
-    const errKey = `${s.id}:${role}`
-    return isPending ? (
-      <div className="approval-assignment-wrap">
-        <MultiSelectDropdown
-          employees={cfg.eligible}
-          selected={cfg.selections[s.id] ?? []}
-          disabled={Boolean(assigningKeys[errKey])}
-          placeholder={cfg.placeholder}
-          emptyText={cfg.emptyText}
-          clearLabel={t('approvals.clearSelection')}
-          onChange={(v) => {
-            cfg.setSelections((current) => ({ ...current, [s.id]: v }))
-            updateCrewOptimistically(s, role, v)
-            void saveCrew(s, role, v)
-          }}
-        />
-        {assigningKeys[errKey] && (
-          <span className="text-xs text-slate-400">
-            {t('common.saving')}
-          </span>
-        )}
-        {assignErrors[errKey] && (
-          <span className="text-xs text-red-600">
-            {assignErrors[errKey]}
-          </span>
-        )}
-      </div>
-    ) : (
-      <span className="text-slate-300">—</span>
-    )
+    if (!isPending) {
+      return (
+        <div className="approval-team-list">
+          <div><span>{t('schedules.reporter')}</span><strong>{crew.reporters || '—'}</strong></div>
+          <div><span>{t('schedules.cameraman')}</span><strong>{crew.cameramen || '—'}</strong></div>
+          <div><span>{t('schedules.director')}</span><strong>{crew.directors || '—'}</strong></div>
+        </div>
+      )
+    }
+    const roles = (
+      [
+        [PersonnelRole.Reporter, 'schedules.reporter', eligibleReporters, repSelections, 'noReportersAvailable', 'selectReporter'] as const,
+        [PersonnelRole.Cameraman, 'schedules.cameraman', eligibleCameramen, camSelections, 'noCameramenAvailable', 'selectCameraman'] as const,
+        [PersonnelRole.Director, 'schedules.director', eligibleDirectors, dirSelections, 'noDirectorsAvailable', 'selectDirector'] as const,
+      ]
+    ).map(([role, labelKey, eligible, selections, emptyKey, placeholderKey]) => {
+      const errKey = `${s.id}:${role}`
+      const selected = selections[s.id] ?? []
+      return {
+        role,
+        label: t(labelKey),
+        employees: eligible,
+        selected,
+        saving: Boolean(assigningKeys[errKey]),
+        error: assignErrors[errKey] ?? '',
+        placeholder:
+          eligible.length === 0
+            ? t(`approvals.${emptyKey}`)
+            : t(`approvals.${placeholderKey}`),
+        emptyText: t(`approvals.${emptyKey}`),
+        clearLabel: t('approvals.clearSelection'),
+        onChange: (v: string[]) => {
+          const setSelections =
+            role === PersonnelRole.Reporter
+              ? setRepSelections
+              : role === PersonnelRole.Cameraman
+                ? setCamSelections
+                : setDirSelections
+          setSelections((current) => ({ ...current, [s.id]: v }))
+          updateCrewOptimistically(s, role, v)
+          void saveCrew(s, role, v)
+        },
+      }
+    })
+    return <CrewAssignMenu roles={roles} />
   }
 
   const renderDecisionControl = (
@@ -485,37 +605,17 @@ export default function ApprovalsPage() {
     d: { decision: string; comments: string },
   ) =>
     isPending ? (
-      <div className="approval-decision-controls">
-        <div className="approval-decision-row">
-          <ApprovalDecisionMenu
-            value={d.decision}
-            onChange={(decision) => setDecisions({ ...decisions, [s.id]: { ...d, decision } })}
-          />
-          <button
-            onClick={() => decide(s.id)}
-            disabled={savingId === s.id}
-            className="app-button app-button--primary app-button--small approval-decision-save"
-            aria-label={t('common.save')}
-            title={t('common.save')}
-          >
-            {savingId === s.id ? '…' : <><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10.5 8 14l8-8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg><span className="sr-only">{t('common.save')}</span></>}
-          </button>
-        </div>
-        <input
-          type="text"
-          aria-label={t('approvals.commentsPlaceholder')}
-          title={t('approvals.commentsRequired')}
-          placeholder={t('approvals.commentsPlaceholder')}
-          value={d.comments}
-          onChange={(e) =>
-            setDecisions({
-              ...decisions,
-              [s.id]: { ...d, comments: e.target.value },
-            })
-          }
-          className="border border-slate-300 rounded-lg px-2 py-1.5 text-sm"
-        />
-      </div>
+      <ApprovalDecisionMenu
+        value={d.decision}
+        onChange={(decision) => {
+          const num = Number(decision)
+          // Reject / Request Changes collect their reason in the same
+          // floating comment card the schedule page uses for Withdraw;
+          // Approve uses the same card with an optional note.
+          setComment(d.comments)
+          setCommentTarget({ schedule: s, decision: num })
+        }}
+      />
     ) : (
       <div className="approval-decision-readonly">
         <span
@@ -570,21 +670,47 @@ export default function ApprovalsPage() {
         </div>
       )}
 
+      <div className="approval-stat-grid">
+        {([
+          {
+            key: 'pending',
+            label: t('status.pending'),
+            count: pending.filter((s) => s.status === ScheduleStatus.Pending && isToday(s)).length,
+          },
+          {
+            key: 'approved',
+            label: t('status.approved'),
+            count: pending.filter((s) => s.status === ScheduleStatus.Approved && isToday(s)).length,
+          },
+          {
+            key: 'rejected',
+            label: t('status.rejected'),
+            count: pending.filter((s) => s.status === ScheduleStatus.Rejected && isToday(s)).length,
+          },
+        ]).map((stat) => (
+          <div key={stat.key} className={`approval-stat-card approval-stat--${stat.key}`}>
+            <span className="approval-stat-value">{stat.count}</span>
+            <span className="approval-stat-label">{stat.label}</span>
+          </div>
+        ))}
+      </div>
+
       <div className="filter-toolbar schedule-filters approvals-filters">
+        <TableSearch value={approvalSearch} onChange={(value) => { setApprovalSearch(value); setApprovalPage(1) }} />
         <FilterDropdown
           label={t('nav.approvals')}
           icon={<ApprovalsFilterIcon />}
           value={view}
           options={[
-            { value: 'pending', label: t('approvals.waitingTab') },
+            { value: 'pending', label: t('status.pending') },
             { value: 'decided', label: t('approvals.approvedTab') },
+            { value: 'rejected', label: t('status.rejected') },
           ]}
           showPrefix={false}
-          onChange={(next) => { setView(next === 'decided' ? 'decided' : 'pending'); setApprovalPage(1) }}
+          onChange={(next) => { setView(next === 'decided' ? 'decided' : next === 'rejected' ? 'rejected' : 'pending'); setApprovalPage(1) }}
         />
         <EcDateFilter value={dateFilter} onChange={(value) => { setDateFilter(value); setApprovalPage(1) }} />
       </div>
-<div className="table-toolbar"><TableSearch value={approvalSearch} onChange={(value) => { setApprovalSearch(value); setApprovalPage(1) }} /></div>
 
       <div className="mobile-card-list">
         {loading ? (
@@ -652,16 +778,10 @@ export default function ApprovalsPage() {
                         </div>
                       </dl>
                       {isPending && (
-                        <>
-                          <div className="mobile-approval-section">
-                            <span className="mobile-approval-label">{t('approvals.assignCameramen')}</span>
-                            {renderCrewAssignment(s, PersonnelRole.Cameraman, true)}
-                          </div>
-                          <div className="mobile-approval-section">
-                            <span className="mobile-approval-label">{t('approvals.assignDirectors')}</span>
-                            {renderCrewAssignment(s, PersonnelRole.Director, true)}
-                          </div>
-                        </>
+                        <div className="mobile-approval-section">
+                          <span className="mobile-approval-label">{t('approvals.assignCrew')}</span>
+                          {renderCrewAssignment(s, true, { reporters, cameramen, directors })}
+                        </div>
                       )}
                       <div className="mobile-approval-section">
                         <span className="mobile-approval-label">{t('approvals.decision')}</span>
@@ -684,30 +804,28 @@ export default function ApprovalsPage() {
             <col className="approval-col-time" />
             <col className="approval-col-team" />
             <col className="approval-col-assign" />
-            <col className="approval-col-assign" />
             <col className="approval-col-decision" />
           </colgroup>
           <thead className="bg-slate-50 border-b border-slate-200">
             <tr>
-              <th className="text-left px-3 py-2 font-medium text-slate-600">{t('schedules.program')}</th>
-              <th className="text-left px-3 py-2 font-medium text-slate-600">{t('schedules.location')}</th>
-              <th className="text-left px-3 py-2 font-medium text-slate-600">{t('schedules.time')}</th>
+              <th className="text-left px-3 py-2 font-medium text-slate-600"><button type="button" className="table-sort-trigger" onClick={() => { setApprovalSortDesc((v) => approvalSort === 'program' ? !v : false); setApprovalSort('program') }}>{t('schedules.program')} {approvalSort === 'program' ? (approvalSortDesc ? '↓' : '↑') : '↕'}</button></th>
+              <th className="text-left px-3 py-2 font-medium text-slate-600"><button type="button" className="table-sort-trigger" onClick={() => { setApprovalSortDesc((v) => approvalSort === 'location' ? !v : false); setApprovalSort('location') }}>{t('schedules.location')} {approvalSort === 'location' ? (approvalSortDesc ? '↓' : '↑') : '↕'}</button></th>
+              <th className="text-left px-3 py-2 font-medium text-slate-600"><button type="button" className="table-sort-trigger" onClick={() => { setApprovalSortDesc((v) => approvalSort === 'time' ? !v : false); setApprovalSort('time') }}>{t('schedules.time')} {approvalSort === 'time' ? (approvalSortDesc ? '↓' : '↑') : '↕'}</button></th>
               <th className="text-left px-3 py-2 font-medium text-slate-600">{t('schedules.productionTeam')}</th>
-              <th className="text-left px-3 py-2 font-medium text-slate-600">{t('approvals.assignCameramen')}</th>
-              <th className="text-left px-3 py-2 font-medium text-slate-600">{t('approvals.assignDirectors')}</th>
+              <th className="text-left px-3 py-2 font-medium text-slate-600">{t('approvals.assignCrew')}</th>
               <th className="text-left px-3 py-2 font-medium text-slate-600">{t('approvals.decision')}</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={7} className="px-4 py-6 text-center text-slate-500">
+                <td colSpan={6} className="px-4 py-6 text-center text-slate-500">
                   {t('common.loading')}
                 </td>
               </tr>
             ) : visiblePending.length === 0 ? (
               <tr>
-                <td colSpan={7}>
+                <td colSpan={6}>
                   <div className="table-empty-state" role="status">
                     <span className="table-empty-mark" aria-hidden="true"><img src="/mk-logo.png" alt="" /></span>
                     <span>
@@ -723,7 +841,7 @@ export default function ApprovalsPage() {
                 <Fragment key={g.key}>
                   <tr className="bg-slate-100">
                     <td
-                      colSpan={7}
+                      colSpan={6}
                       className="px-3 py-1.5 text-xs font-semibold text-slate-600"
                     >
                       {weekdaysFull[ecWeekdayIndex(g.ec)]}, {ecLabel(g.ec, monthNames)}
@@ -749,22 +867,11 @@ export default function ApprovalsPage() {
                       {s.locationName ?? `#${s.locationId}`}
                     </td>
                     <td className="approval-time-cell">
-                      {(() => {
-                        const ec = scheduleEcDate(s.startTime, s.ethiopianDate)
-                        return (
-                          <>
-                            <div className="approval-time-date">
-                              {weekdaysFull[ecWeekdayIndex(ec)]},{' '}
-                              {ecLabel(ec, monthNames)}
-                            </div>
-                            {ethiopianRange(
-                              s.startTime,
-                              s.endTime,
-                              timePeriodLabels,
-                            )}
-                          </>
-                        )
-                      })()}
+                      {ethiopianRange(
+                        s.startTime,
+                        s.endTime,
+                        timePeriodLabels,
+                      )}
                     </td>
                     <td className="approval-team-cell">
                       <div className="approval-team-list">
@@ -773,11 +880,8 @@ export default function ApprovalsPage() {
                         <div><span>{t('schedules.director')}</span><strong>{directors || '—'}</strong></div>
                       </div>
                     </td>
-                    <td className="px-3 py-2">
-                      {renderCrewAssignment(s, PersonnelRole.Cameraman, isPending)}
-                    </td>
-                    <td className="px-3 py-2">
-                      {renderCrewAssignment(s, PersonnelRole.Director, isPending)}
+                    <td className="px-3 py-2 approval-assign-cell">
+                      {renderCrewAssignment(s, isPending, { reporters, cameramen, directors })}
                     </td>
                     <td className="px-3 py-2">
                       {renderDecisionControl(s, isPending, d)}
@@ -792,6 +896,52 @@ export default function ApprovalsPage() {
         </table>
       </div>
       <TablePagination page={approvalPage} pageSize={approvalPageSize} total={approvalGroups.length} onPageChange={setApprovalPage} />
+
+      {commentTarget && (
+        <div className="comment-dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setCommentTarget(null) }}>
+          <form
+            className="comment-dialog surface-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="approval-comment-title"
+            onSubmit={(event) => { event.preventDefault(); void handleCommentConfirm() }}
+          >
+            <div className="comment-dialog-header">
+              <div>
+                <p className="page-eyebrow">{t('common.appName')}</p>
+                <h2 id="approval-comment-title">
+                  {commentTarget.decision === ApprovalDecision.Approved
+                    ? t('schedules.approve')
+                    : commentTarget.decision === ApprovalDecision.Rejected
+                      ? t('status.rejected')
+                      : t('status.changesRequested')}
+                </h2>
+              </div>
+              <button type="button" className="schedule-form-close" aria-label={t('common.close')} onClick={() => setCommentTarget(null)}>×</button>
+            </div>
+            <div className="comment-dialog-body">
+              <p>
+                {commentTarget.decision === ApprovalDecision.Approved
+                  ? t('approvals.approveCommentPrompt')
+                  : commentTarget.decision === ApprovalDecision.Rejected
+                    ? t('approvals.rejectCommentPrompt')
+                    : t('approvals.changesCommentPrompt')}
+              </p>
+              <textarea value={comment} onChange={(event) => setComment(event.target.value)} rows={4} autoFocus placeholder={t('approvals.commentsPlaceholder')} />
+            </div>
+            <div className="comment-dialog-actions">
+              <button type="button" className="app-button app-button--secondary" onClick={() => setCommentTarget(null)}>{t('common.cancel')}</button>
+              <button type="submit" className="app-button app-button--primary">
+                {commentTarget.decision === ApprovalDecision.Approved
+                  ? t('schedules.approve')
+                  : commentTarget.decision === ApprovalDecision.Rejected
+                    ? t('schedules.reject')
+                    : t('approvals.requestChanges')}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   )
 }
