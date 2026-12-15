@@ -39,7 +39,8 @@
     "openSidebar": "Open navigation",
     "closeSidebar": "Close navigation",
     "language": "Language",
-    "print": "Print"
+    "print": "Print",
+    "ok": "OK"
   },
   "crud": {
     "addNew": "Add New",
@@ -164,7 +165,9 @@
     "confirmWithdraw": "Withdraw this schedule?",
     "submitCommentPrompt": "Optional note for the approver (leave empty for none):",
     "withdrawCommentPrompt": "Optional reason for withdrawal (leave empty for none):",
-    "commentPlaceholder": "Write a note…"
+    "commentPlaceholder": "Write a note…",
+    "scheduleInformation": "Schedule information",
+    "registered": "Registered"
   },
   "calendar": {
     "era": "EC",
@@ -280,7 +283,15 @@
     "assignDirectors": "Assign Directors",
     "selectDirector": "Select director…",
     "noDirectorsAvailable": "No directors available",
-    "noActiveDirectorRole": "Employee has no active Director role"
+    "noActiveDirectorRole": "Employee has no active Director role",
+    "assignCrew": "Assign crew",
+    "selectReporter": "Select reporter…",
+    "assignReporters": "Assign Reporters",
+    "noActiveReporterRole": "Employee has no active Reporter role",
+    "rejectCommentPrompt": "Reason for rejecting this schedule (required):",
+    "changesCommentPrompt": "Describe the changes needed (required):",
+    "approveConfirm": "Approve the schedule “{{program}}”?",
+    "approveCommentPrompt": "Optional note (leave empty for none):"
   },
   "users": {
     "phoneNumber": "Phone Number",
@@ -337,13 +348,15 @@
     "employeeLinkedToMultipleAccounts": "This employee is linked to multiple login accounts. Resolve the duplicate links before deleting the employee.",
     "deleteBlocked": "This employee has schedule assignments, so this account cannot be deleted.",
     "copyPassword": "Copy",
-    "copied": "Copied!"
+    "copied": "Copied!",
+    "deleteBlockedTitle": "This account cannot be deleted"
   },
   "daySchedule": {
     "closedBadge": "Closed",
     "closeDate": "Close Date",
     "reopenDate": "Reopen Date",
-    "totalEntries": "{{count}} schedule(s) this day"
+    "totalEntries": "{{count}} schedule(s) this day",
+    "totalLabel": "Schedules this day"
   },
   "print": {
     "review": "Review",
