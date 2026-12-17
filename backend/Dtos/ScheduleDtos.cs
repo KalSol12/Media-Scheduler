@@ -6,7 +6,7 @@ public class ScheduleDto
 {
     public int Id { get; set; }
 
-    public int ProgramId { get; set; }
+    public int? ProgramId { get; set; }
 
     public string? ProgramTitle { get; set; }
 
@@ -19,6 +19,8 @@ public class ScheduleDto
     public DateTime EndTime { get; set; }
 
     public ScheduleStatus Status { get; set; }
+
+    public bool IsReserve { get; set; }
 
     public string? StatusComment { get; set; }
 

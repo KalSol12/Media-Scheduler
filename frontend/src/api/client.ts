@@ -41,10 +41,15 @@ const post = <T>(path: string, data: object) =>
   request<T>(path, { method: 'POST', body: JSON.stringify(data) })
 const put = <T>(path: string, data: object) =>
   request<T>(path, { method: 'PUT', body: JSON.stringify(data) })
-const del = <T>(path: string) => request<T>(path, { method: 'DELETE' })
+const del = <T>(path: string, data?: object) =>
+  request<T>(path, {
+    method: 'DELETE',
+    ...(data ? { body: JSON.stringify(data) } : {}),
+  })
 
 import type {
   Approval,
+  CameramanReservation,
   Employee,
   EmployeeRoleAssignment,
   Location,
@@ -57,7 +62,7 @@ import type {
 // Full entity shape used for POST/PUT bodies
 export interface DailyScheduleEntry {
   id: number
-  programId: number
+  programId?: number | null
   locationId: number
   startTime: string
   endTime: string
@@ -65,6 +70,7 @@ export interface DailyScheduleEntry {
   workContent?: string | null
   ethiopianDate?: string | null
   preparedBy?: string | null
+  isReserve?: boolean
 }
 
 // MediaPrograms
@@ -127,6 +133,7 @@ export const withdrawSchedule = (id: number, comment?: string) =>
 export interface DateContainerResult {
   container: ScheduleDateContainer | null
   entries: DailyScheduleEntryDto[]
+  reservations: CameramanReservation[]
 }
 export const getSchedulesByDate = (
   year: number,
@@ -137,6 +144,77 @@ export const closeDate = (year: number, month: number, day: number) =>
   post<ScheduleDateContainer>(`/schedules/date/${year}/${month}/${day}/close`, {})
 export const reopenDate = (year: number, month: number, day: number) =>
   post<ScheduleDateContainer>(`/schedules/date/${year}/${month}/${day}/reopen`, {})
+
+// Cameraman reservations (whole-day, independent of program schedules)
+export const getCameramanReservationsByDate = (
+  year: number,
+  month: number,
+  day: number,
+) =>
+  get<CameramanReservation[]>(
+    `/cameramanreservations/date/${year}/${month}/${day}`,
+  )
+export const getAvailableReservedCameramen = (
+  startTime: string,
+  endTime: string,
+  excludeScheduleId?: number,
+) => {
+  const params = new URLSearchParams({ startTime, endTime })
+  if (excludeScheduleId != null)
+    params.set('excludeScheduleId', String(excludeScheduleId))
+  return get<CameramanReservation[]>(
+    `/cameramanreservations/available?${params.toString()}`,
+  )
+}
+// Active reservations overlapping a UTC window — one call per calendar view.
+export const getCameramanReservationsRange = (
+  startTime: string,
+  endTime: string,
+) => {
+  const params = new URLSearchParams({ startTime, endTime })
+  return get<CameramanReservation[]>(
+    `/cameramanreservations/range?${params.toString()}`,
+  )
+}
+export interface CreateCameramanReservationPayload {
+  ecYear: number
+  ecMonth: number
+  ecDay: number
+  employeeRoleAssignmentIds: number[]
+  // Optional standby window (ISO). Omit for a whole-day reservation.
+  startTime?: string | null
+  endTime?: string | null
+  // Optional program to assign the reserved cameraman(s) to. Assigned as-is,
+  // with no time or existing-assignment check.
+  scheduleEntryId?: number | null
+  // Optional location the cameraman is set aside at. A booked location is
+  // allowed — the overlap is only reported, never enforced.
+  locationId?: number | null
+  notes?: string | null
+}
+export const createCameramanReservations = (
+  data: CreateCameramanReservationPayload,
+) => post<CameramanReservation[]>('/cameramanreservations', data)
+export interface UpdateCameramanReservationPayload {
+  employeeRoleAssignmentId: number
+  ecYear: number
+  ecMonth: number
+  ecDay: number
+  // Optional standby window (ISO). Omit for a whole-day reservation.
+  startTime?: string | null
+  endTime?: string | null
+  // Optional program to assign the reserved cameraman to (see create).
+  scheduleEntryId?: number | null
+  // Optional location the cameraman is set aside at (see create).
+  locationId?: number | null
+  notes?: string | null
+}
+export const updateCameramanReservation = (
+  id: number,
+  data: UpdateCameramanReservationPayload,
+) => put<CameramanReservation[]>(`/cameramanreservations/${id}`, data)
+export const cancelCameramanReservation = (id: number, reason?: string) =>
+  del<void>(`/cameramanreservations/${id}`, { reason: reason || null })
 
 // SchedulePersonnel
 export const getSchedulePersonnel = () =>

@@ -169,6 +169,71 @@ namespace MediaScheduler.Api.Migrations
                     b.ToTable("AuditLogs");
                 });
 
+            modelBuilder.Entity("MediaScheduler.Api.Models.CameramanReservation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CancelReason")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CancelledBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<int>("EcDay")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("EcMonth")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("EcYear")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("EmployeeRoleAssignmentId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("EndTime")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("LocationId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("StartTime")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LocationId");
+
+                    b.HasIndex("EcYear", "EcMonth", "EcDay");
+
+                    b.HasIndex("EmployeeRoleAssignmentId", "EcYear", "EcMonth", "EcDay")
+                        .IsUnique()
+                        .HasFilter("\"Status\" = 'Active'");
+
+                    b.ToTable("CameramanReservations");
+                });
+
             modelBuilder.Entity("MediaScheduler.Api.Models.DailyScheduleEntry", b =>
                 {
                     b.Property<int>("Id")
@@ -190,6 +255,9 @@ namespace MediaScheduler.Api.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<bool>("IsReserve")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTime>("LastUpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -204,7 +272,7 @@ namespace MediaScheduler.Api.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)");
 
-                    b.Property<int>("ProgramId")
+                    b.Property<int?>("ProgramId")
                         .HasColumnType("integer");
 
                     b.Property<string>("SerialNumber")
@@ -644,6 +712,24 @@ namespace MediaScheduler.Api.Migrations
                     b.Navigation("DailyScheduleEntry");
                 });
 
+            modelBuilder.Entity("MediaScheduler.Api.Models.CameramanReservation", b =>
+                {
+                    b.HasOne("MediaScheduler.Api.Models.EmployeeRoleAssignment", "EmployeeRoleAssignment")
+                        .WithMany()
+                        .HasForeignKey("EmployeeRoleAssignmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MediaScheduler.Api.Models.Location", "Location")
+                        .WithMany()
+                        .HasForeignKey("LocationId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("EmployeeRoleAssignment");
+
+                    b.Navigation("Location");
+                });
+
             modelBuilder.Entity("MediaScheduler.Api.Models.DailyScheduleEntry", b =>
                 {
                     b.HasOne("MediaScheduler.Api.Models.ScheduleDateContainer", "Container")
@@ -664,9 +750,7 @@ namespace MediaScheduler.Api.Migrations
 
                     b.HasOne("MediaScheduler.Api.Models.MediaProgram", "Program")
                         .WithMany("DailyScheduleEntries")
-                        .HasForeignKey("ProgramId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .HasForeignKey("ProgramId");
 
                     b.Navigation("Container");
 

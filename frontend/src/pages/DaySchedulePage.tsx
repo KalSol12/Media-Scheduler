@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
+  cancelCameramanReservation,
   deleteSchedule,
   getEmployees,
   getLocations,
@@ -27,6 +28,7 @@ import ScheduleDetailsModal from '../components/ScheduleDetailsModal'
 import ScheduleForm, {
   type ScheduleFormOptions,
 } from '../components/ScheduleForm'
+import { CameramanReservationForm } from '../components/CameramanReservations'
 import {
   FilterDropdown,
   StatusFilterIcon,
@@ -34,9 +36,10 @@ import {
 import ConfirmDialog, { type ConfirmDialogAction } from '../components/ConfirmDialog'
 import {
   ScheduleStatus,
+  type CameramanReservation,
   type DailyScheduleEntryDto,
 } from '../api/types'
-
+// C:\Users\tenki\MediaScheduler\frontend\src\i18n
 const statusKey: Record<number, string> = {
   [ScheduleStatus.Draft]: 'status.draft',
   [ScheduleStatus.Pending]: 'status.pending',
@@ -55,6 +58,15 @@ const statusStyle: Record<number, string> = {
   [ScheduleStatus.ChangesRequested]: 'status-pill--changes',
 }
 
+const getStatusPillClass = (s: DailyScheduleEntryDto) =>
+  s.isReserve ? 'status-pill--reserve' : statusStyle[s.status] ?? 'status-pill--draft'
+
+const getStatusFilterStyle = (filter: number | 'reserve' | null) => {
+  if (filter === 'reserve') return 'status-pill--reserve'
+  if (filter === null) return ''
+  return statusStyle[filter] ?? ''
+}
+
 export default function DaySchedulePage() {
   const { ymd } = useParams<{ ymd: string }>()
   const navigate = useNavigate()
@@ -67,6 +79,7 @@ export default function DaySchedulePage() {
   }
 
   const [dayEntries, setDayEntries] = useState<DailyScheduleEntryDto[]>([])
+  const [reservations, setReservations] = useState<CameramanReservation[]>([])
   const [container, setContainer] = useState<{
     id: number
     ecYear: number
@@ -84,9 +97,15 @@ export default function DaySchedulePage() {
   const [formOptionsLoading, setFormOptionsLoading] = useState(false)
   const [formOptionsError, setFormOptionsError] = useState<string | null>(null)
   const [showForm, setShowForm] = useState(false)
+  const [showReservationForm, setShowReservationForm] = useState(false)
+  const [editingReservation, setEditingReservation] =
+    useState<CameramanReservation | null>(null)
+  const [reservationToCancel, setReservationToCancel] =
+    useState<CameramanReservation | null>(null)
+  const [cancelReason, setCancelReason] = useState('')
   const [editing, setEditing] = useState<DailyScheduleEntryDto | null>(null)
   const [viewing, setViewing] = useState<DailyScheduleEntryDto | null>(null)
-  const [statusFilter, setStatusFilter] = useState<number | null>(null)
+  const [statusFilter, setStatusFilter] = useState<number | 'reserve' | null>(null)
   const [tableSearch, setTableSearch] = useState('')
   const [tablePage, setTablePage] = useState(1)
   const [tableSort, setTableSort] = useState('time')
@@ -108,6 +127,7 @@ export default function DaySchedulePage() {
     try {
       const result = await getSchedulesByDate(day.year, day.month, day.day)
       setDayEntries(result.entries)
+      setReservations(result.reservations ?? [])
       setContainer(result.container)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load')
@@ -148,6 +168,23 @@ export default function DaySchedulePage() {
   const closeForm = () => {
     setShowForm(false)
     setEditing(null)
+  }
+
+  const closeReservationForm = () => {
+    setShowReservationForm(false)
+    setEditingReservation(null)
+  }
+
+  const handleConfirmCancelReservation = async () => {
+    if (!reservationToCancel) return
+    try {
+      await cancelCameramanReservation(reservationToCancel.id, cancelReason)
+      setReservationToCancel(null)
+      setCancelReason('')
+      await refresh()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Cancel failed')
+    }
   }
 
   const handleDelete = async (id: number) => {
@@ -201,6 +238,8 @@ export default function DaySchedulePage() {
     !isViewOnly && (s.ownerUserId === user?.id || isAdmin)
   const canModify = (s: DailyScheduleEntryDto) => {
     if (!isOwnerOrAdmin(s)) return false
+    // Admins can edit reserves to convert them to programs
+    if (s.isReserve && isAdmin) return true
     if (s.status === ScheduleStatus.Approved) return isAdmin
     // Owner can edit/delete Pending, Draft, ChangesRequested
     // Admin can edit/delete any status
@@ -219,9 +258,11 @@ export default function DaySchedulePage() {
 
   const isClosed = container?.isClosed ?? false
 
-  const daySchedules = dayEntries.filter(
-    (s) => statusFilter === null || s.status === statusFilter,
-  )
+  const daySchedules = dayEntries.filter((s) => {
+    if (statusFilter === null) return true
+    if (statusFilter === 'reserve') return s.isReserve
+    return s.status === statusFilter
+  })
   const filteredSchedules = useMemo(() => {
     const query = tableSearch.trim().toLocaleLowerCase()
     const filtered = daySchedules.filter((s) => !query || [s.programTitle, s.workContent, s.locationName, reporterNames(s), cameramanNames(s), directorNames(s), s.preparedBy, s.statusComment].join(' ').toLocaleLowerCase().includes(query))
@@ -241,7 +282,7 @@ export default function DaySchedulePage() {
   }, [daySchedules, tableSearch, tableSort, tableSortDesc])
   const pageSchedules = filteredSchedules.slice((tablePage - 1) * tablePageSize, tablePage * tablePageSize)
 
-  // Summary: total entries + count per status
+  // Summary: total entries + count per status + reserves
   const statusCounts = daySchedules.reduce<Record<number, number>>(
     (acc, s) => {
       acc[s.status] = (acc[s.status] ?? 0) + 1
@@ -249,6 +290,7 @@ export default function DaySchedulePage() {
     },
     {},
   )
+  const reserveCount = daySchedules.filter((s) => s.isReserve).length
 
   if (!day) {
     return (
@@ -329,15 +371,28 @@ export default function DaySchedulePage() {
         </div>
         <div className="page-heading-actions">
           {!showForm && !isClosed && !isViewOnly && (
-            <button
-              onClick={() => {
-                setEditing(null)
-                setShowForm(true)
-              }}
-              className="app-button app-button--primary"
-            >
-              {t('schedules.addSchedule')}
-            </button>
+            <>
+              <button
+                onClick={() => {
+                  setEditing(null)
+                  setShowForm(true)
+                }}
+                className="app-button app-button--primary"
+              >
+                {t('schedules.addSchedule')}
+              </button>
+              {isAdmin && (
+                <button
+                  onClick={() => {
+                    setEditingReservation(null)
+                    setShowReservationForm(true)
+                  }}
+                  className="app-button app-button--secondary"
+                >
+                  {t('cameramanReservations.add')}
+                </button>
+              )}
+            </>
           )}
         </div>
       </div>
@@ -369,13 +424,21 @@ export default function DaySchedulePage() {
             label={t('schedules.status')}
             icon={<StatusFilterIcon />}
             value={statusFilter === null ? '' : String(statusFilter)}
-            options={Object.keys(statusKey).map((v) => ({
-              value: v,
-              label: t(statusKey[Number(v)]),
-            }))}
+            options={[
+              ...Object.keys(statusKey).map((v) => ({
+                value: v,
+                label: t(statusKey[Number(v)]),
+              })),
+              ...(reserveCount > 0 ? [{ value: 'reserve', label: t('schedules.reserve') }] : []),
+            ]}
             allLabel={t('calendar.allStatuses')}
-            onChange={(next) => { setStatusFilter(next === '' ? null : Number(next)); setTablePage(1) }}
+            onChange={(next) => { setStatusFilter(next === '' ? null : (next === 'reserve' ? 'reserve' : Number(next))); setTablePage(1) }}
           />
+          {reserveCount > 0 && (
+            <span className="status-pill status-pill--reserve">
+              {t('schedules.reserve')}: {reserveCount}
+            </span>
+          )}
         </div>
       )}
 
@@ -421,6 +484,54 @@ export default function DaySchedulePage() {
         </Modal>
       )}
 
+      {showReservationForm && (
+        <Modal
+          title={
+            editingReservation
+              ? t('cameramanReservations.edit')
+              : t('cameramanReservations.add')
+          }
+          closeLabel={t('common.close')}
+          size="form"
+          onClose={closeReservationForm}
+        >
+          {formOptions ? (
+            <CameramanReservationForm
+              date={day}
+              reservation={editingReservation}
+              options={{
+                roleAssignments: formOptions.roleAssignments,
+                employees: formOptions.employees,
+                programs: dayEntries,
+                locations: formOptions.locations,
+              }}
+              onSuccess={async () => {
+                closeReservationForm()
+                await refresh()
+              }}
+              onCancel={closeReservationForm}
+            />
+          ) : formOptionsLoading ? (
+            <div className="py-4 text-sm text-slate-500" role="status">
+              {t('common.loading')}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div role="alert" className="app-alert app-alert--error">
+                {formOptionsError ?? t('common.loadFailed')}
+              </div>
+              <button
+                type="button"
+                onClick={() => void loadFormOptions()}
+                className="app-button app-button--secondary"
+              >
+                {t('common.retry')}
+              </button>
+            </div>
+          )}
+        </Modal>
+      )}
+
       {commentTarget && (
         <div className="comment-dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setCommentTarget(null) }}>
           <form className="comment-dialog surface-card" role="dialog" aria-modal="true" aria-labelledby="schedule-comment-title" onSubmit={(event) => { event.preventDefault(); void handleCommentSubmit() }}>
@@ -443,10 +554,31 @@ export default function DaySchedulePage() {
         </div>
       )}
 
+      {reservationToCancel && (
+        <div className="comment-dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setReservationToCancel(null) }}>
+          <form className="comment-dialog surface-card" role="dialog" aria-modal="true" aria-labelledby="reservation-cancel-title" onSubmit={(event) => { event.preventDefault(); void handleConfirmCancelReservation() }}>
+            <div className="comment-dialog-header">
+              <div>
+                <p className="page-eyebrow">{t('cameramanReservations.standby')}</p>
+                <h2 id="reservation-cancel-title">{t('cameramanReservations.cancelTitle')}</h2>
+              </div>
+              <button type="button" className="schedule-form-close" aria-label={t('common.close')} onClick={() => setReservationToCancel(null)}>×</button>
+            </div>
+            <div className="comment-dialog-body">
+              <p>{t('cameramanReservations.cancelPrompt', { name: reservationToCancel.employeeName ?? '' })}</p>
+              <textarea value={cancelReason} onChange={(event) => setCancelReason(event.target.value)} rows={3} autoFocus placeholder={t('cameramanReservations.cancelReasonPlaceholder')} />
+            </div>
+            <div className="comment-dialog-actions">
+              <button type="button" className="app-button app-button--secondary" onClick={() => setReservationToCancel(null)}>{t('common.cancel')}</button>
+              <button type="submit" className="app-button app-button--primary">{t('cameramanReservations.cancel')}</button>
+            </div>
+          </form>
+        </div>
+      )}
       <div className="mobile-card-list">
         {loading ? (
           <div className="surface-card mobile-card-empty">{t('common.loading')}</div>
-        ) : filteredSchedules.length === 0 ? (
+        ) : filteredSchedules.length === 0 && reservations.length === 0 ? (
           <div className="surface-card mobile-card-empty">
             <div className="table-empty-state" role="status">
               <span className="table-empty-mark" aria-hidden="true"><img src="/mk-logo.png" alt="" /></span>
@@ -454,15 +586,16 @@ export default function DaySchedulePage() {
             </div>
           </div>
         ) : (
-          pageSchedules.map((s) => (
+          <>
+            {pageSchedules.map((s) => (
             <article key={s.id} className="surface-card mobile-data-card">
               <div className="mobile-data-card-head">
                 <div className="mobile-data-card-title">
-                  <h3>{s.programTitle ?? `#${s.programId}`}</h3>
+                  <h3>{s.isReserve ? `(${t('schedules.reserve')}) ` : ''}{s.programTitle ?? `#${s.programId}`}</h3>
                   {s.workContent && <p>{s.workContent}</p>}
                 </div>
-                <span className={`status-pill ${statusStyle[s.status] ?? 'status-pill--draft'}`}>
-                  {statusKey[s.status] ? t(statusKey[s.status]) : s.status}
+                <span className={`status-pill ${getStatusPillClass(s)}`}>
+                  {s.isReserve ? t('schedules.reserve') : (statusKey[s.status] ? t(statusKey[s.status]) : s.status)}
                 </span>
               </div>
               <dl className="mobile-data-card-grid">
@@ -507,7 +640,102 @@ export default function DaySchedulePage() {
                 {renderActions(s)}
               </div>
             </article>
-          ))
+            ))}
+            {reservations.map((r) => (
+              <article
+                key={`res-${r.id}`}
+                className="surface-card mobile-data-card mobile-data-card--reserve"
+              >
+                <div className="mobile-data-card-head">
+                  <div className="mobile-data-card-title">
+                    <h3>
+                      {t('cameramanReservations.standby')} ·{' '}
+                      {r.employeeName ?? `#${r.employeeId}`}
+                    </h3>
+                    {r.notes && <p>{r.notes}</p>}
+                  </div>
+                  <span
+                    className={`status-pill ${
+                      r.isAssigned ? 'status-pill--pending' : 'status-pill--approved'
+                    }`}
+                  >
+                    {r.isAssigned
+                      ? t('cameramanReservations.assigned')
+                      : t('cameramanReservations.available')}
+                  </span>
+                </div>
+                <dl className="mobile-data-card-grid">
+                  <div>
+                    <dt>{t('schedules.time')}</dt>
+                    <dd>
+                      {r.isWholeDay
+                        ? t('cameramanReservations.wholeDay')
+                        : ethiopianRange(
+                            r.startTime,
+                            r.endTime,
+                            timePeriodLabels,
+                          )}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>{t('schedules.cameraman')}</dt>
+                    <dd>{r.employeeName ?? `#${r.employeeId}`}</dd>
+                  </div>
+                  {r.locationName && (
+                    <div>
+                      <dt>{t('schedules.location')}</dt>
+                      <dd>
+                        {r.locationName}
+                        {r.locationOverlap
+                          ? ` · ${t('cameramanReservations.locationOverlapBadge')}`
+                          : ''}
+                      </dd>
+                    </div>
+                  )}
+                  <div>
+                    <dt>{t('schedules.status')}</dt>
+                    <dd>
+                      {r.isAssigned
+                        ? t('cameramanReservations.assigned')
+                        : t('cameramanReservations.available')}
+                    </dd>
+                  </div>
+                  {r.isAssigned && r.assignedScheduleEntryId != null && (
+                    <div className="mobile-data-card-span">
+                      <dt>{t('schedules.program')}</dt>
+                      <dd>
+                        {r.assignedProgramTitle ?? `#${r.assignedScheduleEntryId}`}
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+                {isAdmin && (
+                  <div className="mobile-data-card-actions">
+                    <button
+                      type="button"
+                      className="app-button app-button--secondary"
+                      onClick={() => {
+                        setEditingReservation(r)
+                        setShowReservationForm(true)
+                      }}
+                    >
+                      {t('cameramanReservations.edit')}
+                    </button>
+                    <button
+                      type="button"
+                      className="app-button app-button--secondary"
+                      onClick={() => {
+                        setCancelReason('')
+                        setReservationToCancel(r)
+                      }}
+                    >
+                      {t('cameramanReservations.cancel')}
+                    </button>
+                  </div>
+                )}
+              </article>
+            ))}
+          </>
         )}
       </div>
 
@@ -550,7 +778,7 @@ export default function DaySchedulePage() {
                   {t('common.loading')}
                 </td>
               </tr>
-            ) : filteredSchedules.length === 0 ? (
+            ) : filteredSchedules.length === 0 && reservations.length === 0 ? (
               <tr>
                 <td colSpan={6}>
                   <div className="table-empty-state" role="status">
@@ -560,10 +788,11 @@ export default function DaySchedulePage() {
                 </td>
               </tr>
             ) : (
-              pageSchedules.map((s, idx) => (
+              <>
+              {pageSchedules.map((s, idx) => (
                 <tr key={s.id} className="border-b border-gray-100">
                   <td className="schedule-program-cell">
-                    <div className="schedule-program-heading"><span className="schedule-row-number">{(tablePage - 1) * tablePageSize + idx + 1}</span><span className="schedule-program-name">{s.programTitle ?? `#${s.programId}`}</span></div>
+                    <div className="schedule-program-heading"><span className="schedule-row-number">{(tablePage - 1) * tablePageSize + idx + 1}</span><span className="schedule-program-name">{s.isReserve ? `(${t('schedules.reserve')}) ` : ''}{s.programTitle ?? `#${s.programId}`}</span></div>
                     {s.workContent && (
                       <div className="schedule-program-detail">
                         {s.workContent}
@@ -590,9 +819,9 @@ export default function DaySchedulePage() {
                   </td>
                   <td className="schedule-status-cell">
                     <span
-                      className={`status-pill ${statusStyle[s.status] ?? 'status-pill--draft'}`}
+                      className={`status-pill ${getStatusPillClass(s)}`}
                     >
-                      {statusKey[s.status] ? t(statusKey[s.status]) : s.status}
+                      {s.isReserve ? t('schedules.reserve') : (statusKey[s.status] ? t(statusKey[s.status]) : s.status)}
                     </span>
                     {s.statusComment && (
                       <div className="schedule-status-comment">
@@ -604,7 +833,108 @@ export default function DaySchedulePage() {
                     {renderActions(s)}
                   </td>
                 </tr>
-              ))
+              ))}
+              {reservations.map((r, idx) => (
+                <tr key={`res-${r.id}`} className="schedule-reserve-row">
+                  <td className="schedule-program-cell">
+                    <div className="schedule-program-heading">
+                      <span className="schedule-row-number">
+                        {(tablePage - 1) * tablePageSize + pageSchedules.length + idx + 1}
+                      </span>
+                      <span className="schedule-program-name">
+                        {t('cameramanReservations.standby')}
+                      </span>
+                    </div>
+                    {r.notes && (
+                      <div className="schedule-program-detail">{r.notes}</div>
+                    )}
+                    {r.createdBy && (
+                      <div className="schedule-prepared-by">
+                        <span>
+                          {t('cameramanReservations.reservedBy', { name: r.createdBy })}
+                        </span>
+                      </div>
+                    )}
+                  </td>
+                  <td className="schedule-table-location">
+                    {r.locationName ?? '—'}
+                    {r.locationName && r.locationOverlap && (
+                      <span
+                        className="schedule-program-detail"
+                        title={r.locationOverlapDetail ?? undefined}
+                      >
+                        {t('cameramanReservations.locationOverlapBadge')}
+                      </span>
+                    )}
+                  </td>
+                  <td className="schedule-table-time">
+                    {r.isWholeDay
+                      ? t('cameramanReservations.wholeDay')
+                      : ethiopianRange(r.startTime, r.endTime, timePeriodLabels)}
+                  </td>
+                  <td className="schedule-table-crew">
+                    <div className="schedule-crew-list">
+                      <div><span>{t('schedules.reporter')}</span><strong>—</strong></div>
+                      <div>
+                        <span>{t('schedules.cameraman')}</span>
+                        <strong>{r.employeeName ?? `#${r.employeeId}`}</strong>
+                      </div>
+                      <div><span>{t('schedules.director')}</span><strong>—</strong></div>
+                    </div>
+                  </td>
+                  <td className="schedule-status-cell">
+                    <span
+                      className={`status-pill ${
+                        r.isAssigned
+                          ? 'status-pill--pending'
+                          : 'status-pill--approved'
+                      }`}
+                    >
+                      {r.isAssigned
+                        ? t('cameramanReservations.assigned')
+                        : t('cameramanReservations.available')}
+                    </span>
+                    {r.isAssigned && r.assignedScheduleEntryId != null && (
+                      <div className="schedule-status-comment">
+                        {t('cameramanReservations.assignedTo', {
+                          name:
+                            r.assignedProgramTitle ??
+                            `#${r.assignedScheduleEntryId}`,
+                        })}
+                      </div>
+                    )}
+                  </td>
+                  <td className="schedule-actions-cell">
+                    {isAdmin ? (
+                      <div className="schedule-reserve-actions">
+                        <button
+                          type="button"
+                          className="app-button app-button--secondary"
+                          onClick={() => {
+                            setEditingReservation(r)
+                            setShowReservationForm(true)
+                          }}
+                        >
+                          {t('cameramanReservations.edit')}
+                        </button>
+                        <button
+                          type="button"
+                          className="app-button app-button--secondary"
+                          onClick={() => {
+                            setCancelReason('')
+                            setReservationToCancel(r)
+                          }}
+                        >
+                          {t('cameramanReservations.cancel')}
+                        </button>
+                      </div>
+                    ) : (
+                      <span className="text-slate-400">—</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+              </>
             )}
           </tbody>
         </table>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import {
+  getCameramanReservationsRange,
   getEmployees,
   getLocations,
   getPrograms,
@@ -10,6 +11,7 @@ import {
 import {
   PersonnelRole,
   ScheduleStatus,
+  type CameramanReservation,
   type Employee,
   type Location,
   type MediaProgram,
@@ -27,6 +29,7 @@ import {
   ethiopianClock,
   ethiopianRange,
   ethiopianToday,
+  fromEthiopic,
   sameEcDay,
   type EcDate,
   type EcTimePeriodLabels,
@@ -44,6 +47,12 @@ const statusTone: Record<number, string> = {
   [ScheduleStatus.Withdrawn]: 'status-withdrawn',
   [ScheduleStatus.ChangesRequested]: 'status-changes',
 }
+
+const reserveTone = 'status-reserve'
+
+// Reservation windows are stored in UTC (Ethiopia runs on UTC+3 year-round).
+const ETHIOPIA_UTC_OFFSET_MS = 3 * 60 * 60 * 1000
+const DAY_MS = 24 * 60 * 60 * 1000
 
 const statusKey: Record<number, string> = {
   [ScheduleStatus.Draft]: 'status.draft',
@@ -71,7 +80,13 @@ function Chip({
   const reporters = reporterNames(s)
   const cameramen = cameramanNames(s)
   const clock = ethiopianClock(new Date(s.startTime), timePeriodLabels)
-  const label = `${s.programTitle ?? ''} ${ethiopianRange(
+  const isReserve = s.isReserve
+  const tone = isReserve ? reserveTone : statusTone[s.status] ?? 'status-draft'
+  // A reserve placeholder has no program; label it ተጠባባቂ instead of #null.
+  const programLabel = isReserve
+    ? t('schedules.reserve')
+    : s.programTitle ?? `#${s.programId}`
+  const label = `${isReserve ? `(${t('schedules.reserve')}) ` : ''}${s.programTitle ?? ''} ${ethiopianRange(
     s.startTime,
     s.endTime,
     timePeriodLabels,
@@ -87,14 +102,14 @@ function Chip({
           e.stopPropagation()
           onClick()
         }}
-        className={`calendar-event calendar-event--btn ${statusTone[s.status] ?? 'status-draft'}`}
+        className={`calendar-event calendar-event--btn ${tone}`}
         title={label}
       >
         <strong>{clock}</strong>{' '}
         {compact ? (
-          <span className="truncate">{s.programTitle ?? `#${s.programId}`}</span>
+          <span className="truncate">{programLabel}</span>
         ) : (
-          <span>{s.programTitle ?? `#${s.programId}`}</span>
+          <span>{programLabel}</span>
         )}
       </button>
     )
@@ -102,7 +117,7 @@ function Chip({
 
   return (
     <div
-      className={`calendar-event ${statusTone[s.status] ?? 'status-draft'}`}
+      className={`calendar-event ${tone}`}
       title={label}
     >
       <strong>{clock}</strong>{' '}
@@ -111,6 +126,26 @@ function Chip({
       ) : (
         <span>{s.programTitle ?? `#${s.programId}`}</span>
       )}
+    </div>
+  )
+}
+
+function ReserveChip({
+  r,
+  compact,
+}: {
+  r: CameramanReservation
+  compact?: boolean
+}) {
+  const { t } = useTranslation()
+  const name = r.employeeName ?? `#${r.employeeId}`
+  const label = `${t('cameramanReservations.standby')}: ${name}${
+    r.notes ? ` — ${r.notes}` : ''
+  }`
+  return (
+    <div className="calendar-event status-reserve" title={label}>
+      <strong>{t('cameramanReservations.standby')}</strong>{' '}
+      {compact ? <span className="truncate">{name}</span> : <span>{name}</span>}
     </div>
   )
 }
@@ -199,6 +234,7 @@ export default function ScheduleCalendar({
   const pickerRef = useRef<HTMLDivElement>(null)
   const [viewing, setViewing] = useState<DailyScheduleEntryDto | null>(null)
   const [schedules, setSchedules] = useState<DailyScheduleEntryDto[]>([])
+  const [reservations, setReservations] = useState<CameramanReservation[]>([])
   const [programs, setPrograms] = useState<MediaProgram[]>([])
   const [locations, setLocations] = useState<Location[]>([])
   const [employees, setEmployees] = useState<Employee[]>([])
@@ -384,6 +420,63 @@ export default function ScheduleCalendar({
 
   const weekStart = weekDays[0]
   const weekEnd = weekDays[6]
+
+  // Days currently on screen — drives which reservations we fetch. Null in the
+  // year view, where day cells are too small to list cameramen.
+  const visibleRange = useMemo(() => {
+    let first: EcDate | null = null
+    let last: EcDate | null = null
+    if (view === 'week') {
+      first = ecWeekStart(cursor)
+      last = ecAddDays(first, 6)
+    } else if (view === 'month') {
+      first = { year: cursor.year, month: cursor.month, day: 1 }
+      last = {
+        year: cursor.year,
+        month: cursor.month,
+        day: ecDaysInMonth(cursor.year, cursor.month),
+      }
+    }
+    if (!first || !last) return null
+    const start = new Date(fromEthiopic(first).getTime() - ETHIOPIA_UTC_OFFSET_MS)
+    const end = new Date(fromEthiopic(last).getTime() - ETHIOPIA_UTC_OFFSET_MS + DAY_MS)
+    return { start: start.toISOString(), end: end.toISOString() }
+  }, [view, cursor])
+
+  const rangeStart = visibleRange?.start ?? null
+  const rangeEnd = visibleRange?.end ?? null
+
+  useEffect(() => {
+    if (!rangeStart || !rangeEnd) {
+      setReservations([])
+      return
+    }
+    let cancelled = false
+    getCameramanReservationsRange(rangeStart, rangeEnd)
+      .then((data) => {
+        if (!cancelled) setReservations(data)
+      })
+      .catch(() => {
+        if (!cancelled) setReservations([])
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [rangeStart, rangeEnd])
+
+  // Reserved cameramen still free for the day — once assigned to a program they
+  // are dropped from the ተጠባባቂ list and appear as that program's cameraman.
+  const dayReservations = useCallback(
+    (ec: EcDate) =>
+      reservations.filter(
+        (r) =>
+          !r.isAssigned &&
+          r.ecYear === ec.year &&
+          r.ecMonth === ec.month &&
+          r.ecDay === ec.day,
+      ),
+    [reservations],
+  )
 
   const periodPrimary =
     view === 'year'
@@ -976,6 +1069,9 @@ export default function ScheduleCalendar({
                       onClick={readOnly ? () => setViewing(s) : undefined}
                     />
                   ))}
+                  {dayReservations(d).map((r) => (
+                    <ReserveChip key={`res-${r.id}`} r={r} compact />
+                  ))}
                 </div>
               </>
             )
@@ -1018,7 +1114,7 @@ export default function ScheduleCalendar({
                   const items = onDate(ec)
                   const today = isToday(ec)
                   const selected = sameDate(ec, cursor)
-                  const uniqueStatuses = Array.from(new Set(items.map((s) => s.status))).slice(0, 3)
+                  const uniqueStatuses = Array.from(new Set(items.map((s) => s.isReserve ? 'reserve' : s.status))).slice(0, 3)
                   return (
                     <button
                       key={`mob-${ecLabelShort(ec)}`}
@@ -1041,7 +1137,7 @@ export default function ScheduleCalendar({
                           {uniqueStatuses.map((status) => (
                             <span
                               key={status}
-                              className={`calendar-mobile-dot ${statusTone[status] ?? 'status-draft'}`}
+                              className={`calendar-mobile-dot ${status === 'reserve' ? reserveTone : statusTone[Number(status)] ?? 'status-draft'}`}
                             />
                           ))}
                         </span>
@@ -1058,11 +1154,16 @@ export default function ScheduleCalendar({
                     <span>{t(statusKey[Number(v)])}</span>
                   </span>
                 ))}
+                <span className="calendar-mobile-legend-item">
+                  <span className={`calendar-mobile-legend-bar ${reserveTone}`} />
+                  <span>{t('schedules.reserve')}</span>
+                </span>
               </div>
             </div>
 
             {(() => {
               const selectedDayItems = onDate(cursor)
+              const selectedDayReservations = dayReservations(cursor)
               return (
                 <section className="calendar-mobile-agenda surface-card" aria-label={ecLabelShort(cursor)}>
                   <div className="calendar-mobile-agenda-header">
@@ -1095,6 +1196,8 @@ export default function ScheduleCalendar({
                         const meta = [s.locationName, s.workContent || reporters]
                           .filter(Boolean)
                           .join(' · ')
+                        const isReserve = s.isReserve
+                        const tone = isReserve ? reserveTone : statusTone[s.status] ?? 'status-draft'
                         const itemBody = (
                           <>
                             <div className="calendar-mobile-agenda-time">
@@ -1112,15 +1215,15 @@ export default function ScheduleCalendar({
                               </span>
                             </div>
                             <span
-                              className={`calendar-mobile-agenda-bar ${statusTone[s.status] ?? 'status-draft'}`}
+                              className={`calendar-mobile-agenda-bar ${tone}`}
                               aria-hidden="true"
                             />
                             <div className="calendar-mobile-agenda-main">
                               <strong>{s.programTitle ?? `#${s.programId}`}</strong>
                               {meta && <span>{meta}</span>}
                             </div>
-                            <span className={`calendar-mobile-agenda-status ${statusTone[s.status] ?? 'status-draft'}`}>
-                              {statusKey[s.status] ? t(statusKey[s.status]) : s.status}
+                            <span className={`calendar-mobile-agenda-status ${tone}`}>
+                              {isReserve ? t('schedules.reserve') : (statusKey[s.status] ? t(statusKey[s.status]) : s.status)}
                             </span>
                           </>
                         )
@@ -1148,6 +1251,31 @@ export default function ScheduleCalendar({
                           </Link>
                         )
                       })}
+                    </div>
+                  )}
+
+                  {selectedDayReservations.length > 0 && (
+                    <div className="calendar-mobile-agenda-list calendar-mobile-agenda-list--reserve">
+                      {selectedDayReservations.map((r) => (
+                        <div
+                          key={`res-${r.id}`}
+                          className="calendar-mobile-agenda-item calendar-mobile-agenda-item--reserve"
+                        >
+                          <span
+                            className={`calendar-mobile-agenda-bar ${reserveTone}`}
+                            aria-hidden="true"
+                          />
+                          <div className="calendar-mobile-agenda-main">
+                            <strong>{t('cameramanReservations.standby')}</strong>
+                            <span>{r.employeeName ?? `#${r.employeeId}`}</span>
+                          </div>
+                          <span
+                            className={`calendar-mobile-agenda-status ${reserveTone}`}
+                          >
+                            {t('cameramanReservations.standby')}
+                          </span>
+                        </div>
+                      ))}
                     </div>
                   )}
                 </section>
@@ -1186,6 +1314,9 @@ export default function ScheduleCalendar({
                           compact
                           onClick={readOnly ? () => setViewing(s) : undefined}
                         />
+                      ))}
+                      {dayReservations(ec).map((r) => (
+                        <ReserveChip key={`res-${r.id}`} r={r} compact />
                       ))}
                       {items.length > 4 && (
                         <div className="calendar-more-count">

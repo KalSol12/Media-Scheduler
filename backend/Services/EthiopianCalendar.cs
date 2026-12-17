@@ -64,6 +64,47 @@ public static class EthiopianCalendar
         return (year, month, day);
     }
 
+    private static DateTime FromJdn(long jdn)
+    {
+        long a = jdn + 32044;
+        long b = (4 * a + 3) / 146097;
+        long c = a - (146097 * b) / 4;
+        long d = (4 * c + 3) / 1461;
+        long e = c - (1461 * d) / 4;
+        long m = (5 * e + 2) / 153;
+        int day = (int)(e - (153 * m + 2) / 5 + 1);
+        int month = (int)(m + 3 - 12 * (m / 10));
+        int year = (int)(100 * b + d - 4800 + m / 10);
+        return new DateTime(year, month, day);
+    }
+
+    /// <summary>
+    /// Convert an Ethiopian calendar date to the corresponding Gregorian date
+    /// (returned at midnight, no time component).
+    /// </summary>
+    public static DateTime ToGregorian(int ecYear, int ecMonth, int ecDay)
+    {
+        int dayOfYear = ecMonth == 13
+            ? 360 + (ecDay - 1)
+            : (ecMonth - 1) * 30 + (ecDay - 1);
+        return FromJdn(Meskerem1Jdn(ecYear) + dayOfYear);
+    }
+
+    /// <summary>
+    /// The UTC time interval covering one whole Ethiopian calendar day. The
+    /// Ethiopian scheduling day maps to the local (UTC+3) calendar date, so the
+    /// returned interval starts at local midnight and spans 24 hours.
+    /// </summary>
+    public static (DateTime StartUtc, DateTime EndUtc) DayRangeUtc(
+        int ecYear, int ecMonth, int ecDay)
+    {
+        // ToGregorian returns an Unspecified Kind date; stamp it as UTC so
+        // Npgsql accepts it for "timestamp with time zone" columns/parameters.
+        var startUtc = DateTime.SpecifyKind(
+            ToGregorian(ecYear, ecMonth, ecDay).AddHours(-3), DateTimeKind.Utc);
+        return (startUtc, startUtc.AddDays(1));
+    }
+
     /// <summary>Format as "dd/MM/yyyy" (Ethiopian date).</summary>
     public static string ToEthiopianDate(DateTime gregorianUtc)
     {

@@ -1958,6 +1958,12 @@
   border-color: #FED7AA;
 }
 
+.status-pill--reserve {
+  color: #5b4b9d;
+  background: #edebf6;
+  border-color: #C7D2FE;
+}
+
 /* ============================================================
    TABLE ACTIONS
    ============================================================ */
@@ -4249,6 +4255,197 @@ background: #f0f4ff;
   background: #fff0e0;
 }
 
+.status-pill--reserve {
+  color: #5b4b9d;
+  background: #edebf6;
+}
+
+/* ============================================================
+   Cameraman reservations (whole-day standby rota)
+   ============================================================ */
+
+.cameraman-reservations {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cameraman-reservations-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.cameraman-reservations-title {
+  font-size: 13px;
+  font-weight: 650;
+  color: #384152;
+}
+
+.cameraman-reservations-count {
+  font-size: 11px;
+  color: #8a95a5;
+}
+
+.cameraman-reservations-add {
+  margin-left: auto;
+}
+
+.cameraman-reservations-empty {
+  margin: 0;
+  font-size: 12px;
+  color: #8a95a5;
+}
+
+.cameraman-reservations-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.cameraman-reservations-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 4px;
+  border-top: 1px solid #eef1f5;
+}
+
+.cameraman-reservations-index {
+  display: inline-grid;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  place-items: center;
+  color: #5b4b9d;
+  background: #edebf6;
+  border-radius: 8px;
+  font-size: 10px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.cameraman-reservations-person {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.cameraman-reservations-code {
+  font-size: 11px;
+  color: #8a95a5;
+}
+
+.cameraman-reservations-note {
+  font-size: 11px;
+  color: #667185;
+  font-style: italic;
+}
+
+.cameraman-reservations-link,
+.cameraman-reservations-meta {
+  font-size: 11px;
+  color: #8a95a5;
+  white-space: nowrap;
+}
+
+.cameraman-reservations-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.cameraman-reservations-actions .app-button {
+  flex: 1 1 0;
+  white-space: nowrap;
+}
+
+/* On narrow screens the schedule switches to the card list, which already
+   renders reservations — hide the standalone card there to avoid duplicates. */
+@media (max-width: 1100px) {
+  .day-schedule-page .cameraman-reservations {
+    display: none;
+  }
+}
+
+/* Standby reservations rendered inline as schedule rows / cards */
+.schedule-reserve-row {
+  background: #fbfaff;
+}
+
+.schedule-reserve-row .schedule-program-name {
+  color: #5b4b9d;
+  font-weight: 650;
+}
+
+.schedule-reserve-row .schedule-row-number {
+  color: #5b4b9d;
+  background: #edebf6;
+}
+
+/* Reserve-row actions stack so both buttons share the full (narrow) width. */
+.day-schedule-page .schedule-data-table .schedule-reserve-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.day-schedule-page .schedule-data-table .schedule-reserve-actions .app-button {
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 8px;
+  font-size: 10px;
+}
+
+.mobile-data-card--reserve {
+  border-left: 3px solid #c9c2e8;
+}
+
+.mobile-data-card--reserve .mobile-data-card-title h3 {
+  color: #5b4b9d;
+}
+
+/* Equal-width action buttons on the reserve card. */
+.mobile-data-card--reserve .mobile-data-card-actions .app-button {
+  flex: 1 1 0;
+}
+
+.schedule-form-reserved-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.schedule-form-reserved-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid #d7dbe3;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 12px;
+  color: #384152;
+  cursor: pointer;
+}
+
+.schedule-form-reserved-chip:hover:not(:disabled) {
+  border-color: #5b4b9d;
+  background: #f6f5fb;
+}
+
+.schedule-form-reserved-chip.is-picked {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* ============================================================
    Table actions
    ============================================================ */
@@ -4518,6 +4715,12 @@ background: #f0f4ff;
   color: #176c5b;
   background: #eaf7f1;
   border-color: #cfeee1;
+}
+
+.app-alert--warning {
+  color: #8a5a12;
+  background: #fdf6e6;
+  border-color: #f3e2b8;
 }
 
 .crud-form,
@@ -5890,6 +6093,10 @@ background: #f0f4ff;
   background: #9aa4b3;
 }
 
+.calendar-mobile-dot.status-reserve {
+  background: #8b5cf6;
+}
+
 .calendar-mobile-day.is-selected .calendar-mobile-dot {
   background: rgb(255 255 255 / 0.92);
 }
@@ -5939,6 +6146,10 @@ background: #f0f4ff;
 
 .calendar-mobile-legend-bar.status-withdrawn {
   background: #9aa4b3;
+}
+
+.calendar-mobile-legend-bar.status-reserve {
+  background: #8b5cf6;
 }
 
 .calendar-mobile-agenda {
@@ -6024,6 +6235,20 @@ background: #f0f4ff;
   background: #f5f7fc;
 }
 
+.calendar-mobile-agenda-list--reserve {
+  margin-top: 8px;
+  padding-top: 8px;
+}
+
+.calendar-mobile-agenda-item--reserve {
+  background: #f7f5ff;
+}
+
+.calendar-mobile-agenda-item--reserve:hover,
+.calendar-mobile-agenda-item--reserve:active {
+  background: #f0ecff;
+}
+
 .calendar-mobile-agenda-time {
   display: flex;
   flex-direction: column;
@@ -6067,6 +6292,10 @@ background: #f0f4ff;
 
 .calendar-mobile-agenda-bar.status-withdrawn {
   background: #9aa4b3;
+}
+
+.calendar-mobile-agenda-bar.status-reserve {
+  background: #8b5cf6;
 }
 
 .calendar-mobile-agenda-main {
@@ -6127,6 +6356,11 @@ background: #f0f4ff;
 .calendar-mobile-agenda-status.status-withdrawn {
   color: #667185;
   background: #edf0f4;
+}
+
+.calendar-mobile-agenda-status.status-reserve {
+  color: #6d28d9;
+  background: #f5f3ff;
 }
 
 .mobile-card-list {
@@ -6803,6 +7037,15 @@ background: #f0f4ff;
 .calendar-event.status-withdrawn {
   border-color: #9ba4b1;
   background: #f0f2f5;
+}
+
+.calendar-event.status-reserve {
+  border-color: #8b5cf6;
+  background: #f5f3ff;
+}
+
+.calendar-event.status-reserve strong {
+  color: #6d28d9;
 }
 
 .calendar-week-grid {

@@ -77,6 +77,44 @@ export interface ScheduleDateContainer {
   closedBy: string | null
 }
 
+export const ReservationStatus = {
+  Active: 0,
+  Cancelled: 1,
+} as const
+export type ReservationStatus =
+  (typeof ReservationStatus)[keyof typeof ReservationStatus]
+
+// Whole-day cameraman reservation for one Ethiopian calendar day. Independent
+// of program schedules — never rendered as a program.
+export interface CameramanReservation {
+  id: number
+  employeeRoleAssignmentId: number
+  employeeId: number
+  employeeName: string | null
+  employeeCode: string | null
+  ecYear: number
+  ecMonth: number
+  ecDay: number
+  ethiopianDate: string
+  locationId: number | null
+  locationName: string | null
+  locationOverlap: boolean
+  locationOverlapDetail: string | null
+  startTime: string
+  endTime: string
+  status: ReservationStatus
+  notes: string | null
+  createdBy: string | null
+  createdAt: string
+  cancelledBy: string | null
+  cancelledAt: string | null
+  cancelReason: string | null
+  isAssigned: boolean
+  assignedScheduleEntryId: number | null
+  assignedProgramTitle: string | null
+  isWholeDay: boolean
+}
+
 // Full entity shape used for POST/PUT bodies
 export interface DailyScheduleEntry {
   id: number
@@ -91,13 +129,14 @@ export interface DailyScheduleEntry {
 // GET response shape (DailyScheduleEntryDto from the API)
 export interface DailyScheduleEntryDto {
   id: number
-  programId: number
+  programId: number | null
   programTitle: string | null
   locationId: number
   locationName: string | null
   startTime: string
   endTime: string
   status: ScheduleStatus
+  isReserve: boolean
   statusComment: string | null
   workContent: string | null
   ethiopianDate: string | null

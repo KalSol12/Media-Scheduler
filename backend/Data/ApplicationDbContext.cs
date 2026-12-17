@@ -38,6 +38,9 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<ScheduleDateContainer> ScheduleDateContainers
         => Set<ScheduleDateContainer>();
 
+    public DbSet<CameramanReservation> CameramanReservations
+        => Set<CameramanReservation>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -183,6 +186,44 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         modelBuilder.Entity<ScheduleDateContainer>()
             .HasIndex(c => new { c.EcYear, c.EcMonth, c.EcDay })
             .IsUnique();
+
+        // CAMERAMAN RESERVATION CONFIGURATION
+        modelBuilder.Entity<CameramanReservation>()
+            .Property(r => r.Status)
+            .HasConversion<string>();
+
+        modelBuilder.Entity<CameramanReservation>()
+            .Property(r => r.CreatedBy)
+            .HasMaxLength(150);
+
+        modelBuilder.Entity<CameramanReservation>()
+            .HasOne(r => r.EmployeeRoleAssignment)
+            .WithMany()
+            .HasForeignKey(r => r.EmployeeRoleAssignmentId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // Optional location — kept when the location is deleted so the
+        // reservation history survives.
+        modelBuilder.Entity<CameramanReservation>()
+            .HasOne(r => r.Location)
+            .WithMany()
+            .HasForeignKey(r => r.LocationId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        modelBuilder.Entity<CameramanReservation>()
+            .HasIndex(r => new { r.EcYear, r.EcMonth, r.EcDay });
+
+        // A cameraman can hold at most one active reservation per Ethiopian day.
+        modelBuilder.Entity<CameramanReservation>()
+            .HasIndex(r => new
+            {
+                r.EmployeeRoleAssignmentId,
+                r.EcYear,
+                r.EcMonth,
+                r.EcDay
+            })
+            .IsUnique()
+            .HasFilter("\"Status\" = 'Active'");
 
         // AUDIT LOG CONFIGURATION
         modelBuilder.Entity<AuditLog>()

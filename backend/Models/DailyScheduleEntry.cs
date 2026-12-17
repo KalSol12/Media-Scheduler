@@ -12,7 +12,7 @@ public class DailyScheduleEntry
 
     public ScheduleDateContainer? Container { get; set; }
 
-    public int ProgramId { get; set; }
+    public int? ProgramId { get; set; }
 
     public int LocationId { get; set; }
 
@@ -22,6 +22,9 @@ public class DailyScheduleEntry
 
     public ScheduleStatus Status { get; set; }
         = ScheduleStatus.Pending;
+
+    // Indicates if this is a reserve allocation (placeholder) vs. an actual program assignment
+    public bool IsReserve { get; set; } = false;
 
     // Optional comment left by the owner when submitting or withdrawing
     public string? StatusComment { get; set; }

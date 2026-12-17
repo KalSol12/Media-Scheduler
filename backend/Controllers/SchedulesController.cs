@@ -7,6 +7,7 @@ using MediaScheduler.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using System.Security.Claims;
+using System.Linq;
 
 namespace MediaScheduler.Api.Controllers;
 
@@ -17,6 +18,7 @@ public class SchedulesController : ControllerBase
 {
     private readonly ApplicationDbContext _context;
     private readonly ConflictDetectionService _conflictDetection;
+    private readonly CameramanReservationService _cameramanReservations;
     private readonly UserManager<ApplicationUser> _userManager;
     private int? _crewEmployeeId;
     private IReadOnlyCollection<PersonnelRole> _crewWorkRoles
@@ -26,10 +28,12 @@ public class SchedulesController : ControllerBase
     public SchedulesController(
         ApplicationDbContext context,
         ConflictDetectionService conflictDetection,
+        CameramanReservationService cameramanReservations,
         UserManager<ApplicationUser> userManager)
     {
         _context = context;
         _conflictDetection = conflictDetection;
+        _cameramanReservations = cameramanReservations;
         _userManager = userManager;
     }
 
@@ -79,6 +83,20 @@ public class SchedulesController : ControllerBase
         return _crewEmployeeId;
     }
 
+    // Reservations are visible in full to admins and reporters, to an employee
+    // with an active Cameraman role assignment for their own rows only, and to
+    // nobody else.
+    private async Task<CameramanReservationVisibility> ReservationVisibilityAsync()
+    {
+        if (IsAdmin) return CameramanReservationVisibility.All;
+        var userId = CurrentUserId;
+        var employeeId = userId == null
+            ? null
+            : (await _userManager.FindByIdAsync(userId))?.EmployeeId;
+        return await CameramanReservationVisibilityPolicy.ResolveAsync(
+            _context, employeeId, IsAdmin);
+    }
+
     private async Task<IQueryable<DailyScheduleEntry>> VisibleEntriesAsync()
     {
         var userId = CurrentUserId;
@@ -110,6 +128,38 @@ public class SchedulesController : ControllerBase
             Details = details,
             PerformedAt = DateTime.UtcNow
         });
+
+    // Records, on the reservation itself, that a reserved cameraman has been
+    // pulled into a program. The reservation row is never removed — this audit
+    // trail preserves the assignment (and any later replacement) history.
+    private async Task LogReservedCameramanAssignmentsAsync(
+        DailyScheduleEntry entry, IEnumerable<int> roleAssignmentIds)
+    {
+        var raIds = roleAssignmentIds.Distinct().ToList();
+        if (raIds.Count == 0) return;
+
+        var (ecY, ecM, ecD) = EthiopianCalendar.ToEthiopic(entry.StartTime.AddHours(3));
+        var reserved = await _context.CameramanReservations
+            .Include(r => r.EmployeeRoleAssignment)
+            .ThenInclude(ra => ra!.Employee)
+            .Where(r => r.Status == ReservationStatus.Active
+                && r.EcYear == ecY && r.EcMonth == ecM && r.EcDay == ecD
+                && raIds.Contains(r.EmployeeRoleAssignmentId))
+            .ToListAsync();
+
+        foreach (var r in reserved)
+        {
+            _context.AuditLogs.Add(new AuditLog
+            {
+                EntityType = "CameramanReservation",
+                EntityId = r.Id,
+                Action = "AssignedToSchedule",
+                PerformedBy = Actor,
+                Details = $"{r.EmployeeRoleAssignment?.Employee?.FullName} assigned to schedule #{entry.Id}",
+                PerformedAt = DateTime.UtcNow
+            });
+        }
+    }
 
     // Validates the PersonnelRoleAssignmentIds supplied with a schedule save
     // and returns the personnel rows to persist — all-or-nothing: any invalid
@@ -196,12 +246,13 @@ public class SchedulesController : ControllerBase
         {
             Id = s.Id,
             ProgramId = s.ProgramId,
-            ProgramTitle = s.Program != null ? s.Program.Title : null,
+            ProgramTitle = s.ProgramId.HasValue && s.Program != null ? s.Program.Title : null,
             LocationId = s.LocationId,
             LocationName = s.Location != null ? s.Location.LocationName : null,
             StartTime = s.StartTime,
             EndTime = s.EndTime,
             Status = s.Status,
+            IsReserve = s.IsReserve,
             StatusComment = s.StatusComment,
             WorkContent = s.WorkContent,
             EthiopianDate = EthiopianCalendar.ToEthiopianDate(s.StartTime),
@@ -333,10 +384,66 @@ public class SchedulesController : ControllerBase
         foreach (var p in newPersonnel)
             entry.Personnel.Add(p);
 
+        // Check if any cameraman has an existing reserve at this time
+        // If so, convert the reserve to a program instead of creating a new entry
+        var roleAssignmentIds = newPersonnel.Select(p => p.EmployeeRoleAssignmentId).ToHashSet();
+        var roleAssignments = await _context.EmployeeRoleAssignments
+            .Where(ra => roleAssignmentIds.Contains(ra.Id))
+            .Include(ra => ra.Employee)
+            .ToListAsync();
+
+        var cameramanIds = roleAssignments
+            .Where(ra => ra.Role == PersonnelRole.Cameraman)
+            .Select(ra => ra.EmployeeId)
+            .ToHashSet();
+
+        DailyScheduleEntry? existingReserve = null;
+        foreach (var cameramanId in cameramanIds)
+        {
+            var reserve = await _conflictDetection.FindEmployeeReserveAsync(
+                cameramanId, entry.StartTime, entry.EndTime);
+            if (reserve != null)
+            {
+                existingReserve = reserve;
+                break;
+            }
+        }
+
+        if (existingReserve != null)
+        {
+            // Convert the reserve to a program
+            existingReserve.IsReserve = false;
+            existingReserve.ProgramId = entry.ProgramId;
+            existingReserve.LocationId = entry.LocationId;
+            existingReserve.StartTime = entry.StartTime;
+            existingReserve.EndTime = entry.EndTime;
+            existingReserve.WorkContent = entry.WorkContent;
+            existingReserve.PreparedBy = entry.PreparedBy;
+            existingReserve.EthiopianDate = EthiopianCalendar.ToEthiopianDate(entry.StartTime);
+            existingReserve.LastUpdatedAt = DateTime.UtcNow;
+
+            // Replace personnel
+            existingReserve.Personnel.Clear();
+            foreach (var p in newPersonnel)
+                existingReserve.Personnel.Add(p);
+
+            await _context.SaveChangesAsync();
+            LogAudit(existingReserve.Id, "Converted Reserve to Program",
+                $"ProgramId={entry.ProgramId}, LocationId={entry.LocationId}");
+            await LogReservedCameramanAssignmentsAsync(existingReserve, roleAssignmentIds);
+            await _context.SaveChangesAsync();
+
+            var convertedDto = await ProjectToDto(_context.DailyScheduleEntries
+                    .Where(s => s.Id == existingReserve.Id))
+                .FirstAsync(s => s.Id == existingReserve.Id);
+            return CreatedAtAction(nameof(GetSchedule), new { id = existingReserve.Id }, convertedDto);
+        }
+
+        // No existing reserve, create new program entry
         _context.DailyScheduleEntries.Add(entry);
         await _context.SaveChangesAsync();
         LogAudit(entry.Id, "Created",
-            $"ProgramId={entry.ProgramId}, LocationId={entry.LocationId}");
+            $"ProgramId={entry.ProgramId ?? 0}, LocationId={entry.LocationId}");
         await _context.SaveChangesAsync();
 
         var dto = await ProjectToDto(_context.DailyScheduleEntries
@@ -438,6 +545,15 @@ public class SchedulesController : ControllerBase
         {
             p.DailyScheduleEntryId = id;
             _context.DailyScheduleEntryPersonnel.Add(p);
+        }
+
+        // Convert reserve to program if a program is being assigned
+        bool wasReserve = existing.IsReserve;
+        if (wasReserve && entry.ProgramId.HasValue)
+        {
+            existing.IsReserve = false;
+            LogAudit(id, "Converted Reserve to Program",
+                $"ProgramId={entry.ProgramId}, LocationId={entry.LocationId}");
         }
 
         // Record a revision capturing previous and new field values
@@ -603,6 +719,17 @@ public class SchedulesController : ControllerBase
             .OrderBy(s => s.StartTime)
             .ToList();
 
+        // Whole-day cameraman reservations for this date, distinct from the
+        // program entries above (a reservation is never a program). Visibility
+        // is restricted: admins see all, an employee holding a Cameraman role
+        // assignment sees only their own, everyone else sees none.
+        var reservationVisibility = await ReservationVisibilityAsync();
+        var reservations = reservationVisibility.CanView
+            ? await _cameramanReservations.GetDayReservationsAsync(
+                year, month, day,
+                restrictToEmployeeId: reservationVisibility.RestrictToEmployeeId)
+            : new List<CameramanReservationDto>();
+
         return Ok(new
         {
             container = container == null
@@ -617,7 +744,8 @@ public class SchedulesController : ControllerBase
                     container.ClosedAtUtc,
                     container.ClosedBy
                 },
-            entries = dayEntries
+            entries = dayEntries,
+            reservations
         });
     }
 

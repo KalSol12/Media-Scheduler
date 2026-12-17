@@ -1,13 +1,15 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   createSchedule,
+  getAvailableReservedCameramen,
   updateSchedule,
 } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import {
   PersonnelRole,
   ScheduleStatus,
+  type CameramanReservation,
   type Employee,
   type EmployeeRoleAssignment,
   type Location,
@@ -110,6 +112,53 @@ export default function ScheduleForm({
   )
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [availableReserved, setAvailableReserved] = useState<
+    CameramanReservation[]
+  >([])
+  const [loadingReserved, setLoadingReserved] = useState(false)
+
+  // Reserved cameramen for the selected day who are not already assigned to an
+  // overlapping program — the selectable candidates for emergency replacement.
+  // Fully validated on the backend; this is display only.
+  useEffect(() => {
+    if (!showCameramen) return
+    const ecDate = lockEcDate ?? form.ecDate
+    const { startUtc, endUtc } = ecTimeRangeToUtcDateTimes(
+      ecDate,
+      form.startTime,
+      form.endTime,
+    )
+    if (!startUtc || !endUtc || endUtc <= startUtc) {
+      setAvailableReserved([])
+      return
+    }
+    let cancelled = false
+    setLoadingReserved(true)
+    getAvailableReservedCameramen(
+      startUtc.toISOString(),
+      endUtc.toISOString(),
+      editingId ?? undefined,
+    )
+      .then((list) => {
+        if (!cancelled) setAvailableReserved(list)
+      })
+      .catch(() => {
+        if (!cancelled) setAvailableReserved([])
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingReserved(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [
+    showCameramen,
+    lockEcDate,
+    form.ecDate,
+    form.startTime,
+    form.endTime,
+    editingId,
+  ])
 
   // Employees eligible for each role: active employee + active role assignment
   const eligibleFor = (role: PersonnelRole) =>
@@ -355,6 +404,49 @@ export default function ScheduleForm({
               <span className="block text-xs text-gray-400 mt-1">
                 {multiSelectValue(form.cameramen)}
               </span>
+            </div>
+            <div className="block text-sm schedule-form-reserved">
+              <span className="block text-slate-600 mb-1">
+                {t('cameramanReservations.availableForProgram')}
+              </span>
+              {loadingReserved ? (
+                <span className="block text-xs text-slate-400">
+                  {t('common.loading')}
+                </span>
+              ) : availableReserved.length === 0 ? (
+                <span className="block text-xs text-slate-400">
+                  {t('cameramanReservations.noAvailableForProgram')}
+                </span>
+              ) : (
+                <div className="schedule-form-reserved-chips">
+                  {availableReserved.map((r) => {
+                    const employeeId = String(r.employeeId)
+                    const picked = form.cameramen.includes(employeeId)
+                    return (
+                      <button
+                        key={r.id}
+                        type="button"
+                        disabled={picked}
+                        title={r.employeeCode ?? undefined}
+                        className={`schedule-form-reserved-chip ${
+                          picked ? 'is-picked' : ''
+                        }`}
+                        onClick={() =>
+                          setForm({
+                            ...form,
+                            cameramen: [...form.cameramen, employeeId],
+                          })
+                        }
+                      >
+                        <span className="status-pill status-pill--reserve">
+                          {t('cameramanReservations.standby')}
+                        </span>
+                        {r.employeeName ?? `#${r.employeeId}`}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
             </div>
             <div className="block text-sm">
               <span className="block text-slate-600 mb-1">

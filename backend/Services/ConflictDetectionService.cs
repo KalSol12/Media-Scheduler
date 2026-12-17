@@ -32,9 +32,10 @@ public class ConflictDetectionService
         // Only check against Pending and Approved schedules (Rejected and Withdrawn don't reserve resources)
         var relevantStatuses = new[] { ScheduleStatus.Pending, ScheduleStatus.Approved };
 
-        // 1. Location conflict
+        // 1. Location conflict (reserves don't block locations - only the cameraman)
         var locationConflict = await _context.DailyScheduleEntries
             .Where(s => s.LocationId == entry.LocationId
+                && !s.IsReserve // Reserves don't block location conflicts
                 && relevantStatuses.Contains(s.Status)
                 && s.Id != entry.Id
                 && s.StartTime < requestedEnd
@@ -131,5 +132,48 @@ public class ConflictDetectionService
             }).FirstOrDefaultAsync();
 
         return conflict;
+    }
+
+    // Checks if an employee has an existing reserve allocation at the given time
+    // Used when creating a program to convert reserves to programs
+    public async Task<DailyScheduleEntry?> FindEmployeeReserveAsync(
+        int employeeId, DateTime startTime, DateTime endTime)
+    {
+        return await _context.DailyScheduleEntries
+            .Where(s => s.IsReserve
+                && s.Status == ScheduleStatus.Pending
+                && s.StartTime < endTime
+                && s.EndTime > startTime
+                && s.Personnel.Any(sp =>
+                    sp.EmployeeRoleAssignment != null
+                    && sp.EmployeeRoleAssignment.EmployeeId == employeeId
+                    && sp.EmployeeRoleAssignment.Role == PersonnelRole.Cameraman))
+            .Include(s => s.Personnel)
+            .FirstOrDefaultAsync();
+    }
+
+    // Whether an employee (in any role) is free during the requested window —
+    // i.e. not already assigned to an overlapping Pending/Approved schedule.
+    // Used to surface available reserved cameramen for a program.
+    public async Task<bool> IsEmployeeAvailableAsync(
+        int employeeId,
+        DateTime startTime,
+        DateTime endTime,
+        int? excludeEntryId = null)
+    {
+        var relevantStatuses = new[] { ScheduleStatus.Pending, ScheduleStatus.Approved };
+
+        var busy = await (
+            from sp in _context.DailyScheduleEntryPersonnel
+            join ra in _context.EmployeeRoleAssignments on sp.EmployeeRoleAssignmentId equals ra.Id
+            join s in _context.DailyScheduleEntries on sp.DailyScheduleEntryId equals s.Id
+            where ra.EmployeeId == employeeId
+                && (excludeEntryId == null || s.Id != excludeEntryId)
+                && relevantStatuses.Contains(s.Status)
+                && s.StartTime < endTime
+                && s.EndTime > startTime
+            select s.Id).AnyAsync();
+
+        return !busy;
     }
 }
