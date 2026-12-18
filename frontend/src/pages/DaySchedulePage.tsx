@@ -61,12 +61,6 @@ const statusStyle: Record<number, string> = {
 const getStatusPillClass = (s: DailyScheduleEntryDto) =>
   s.isReserve ? 'status-pill--reserve' : statusStyle[s.status] ?? 'status-pill--draft'
 
-const getStatusFilterStyle = (filter: number | 'reserve' | null) => {
-  if (filter === 'reserve') return 'status-pill--reserve'
-  if (filter === null) return ''
-  return statusStyle[filter] ?? ''
-}
-
 export default function DaySchedulePage() {
   const { ymd } = useParams<{ ymd: string }>()
   const navigate = useNavigate()
