@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
-import { getSchedules } from '../api/client'
+import { getCameramanReservationsByDate, getSchedules } from '../api/client'
 import {
   ScheduleStatus,
+  type CameramanReservation,
   type DailyScheduleEntryDto,
 } from '../api/types'
 import { cameramanNames, reporterNames } from '../utils/personnel'
@@ -39,16 +40,21 @@ export default function PrintSchedulePage() {
   const target = (dateParam ? parseEcPathParam(dateParam) : null) ?? ethiopianToday()
 
   const [rows, setRows] = useState<DailyScheduleEntryDto[]>([])
+  const [reservations, setReservations] = useState<CameramanReservation[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    getSchedules()
-      .then((all) => {
+    Promise.all([
+      getSchedules(),
+      getCameramanReservationsByDate(target.year, target.month, target.day),
+    ])
+      .then(([all, reserved]) => {
         const day = all
           .filter((s) => sameEcDay(s.startTime, target, s.ethiopianDate))
           .sort((a, b) => a.startTime.localeCompare(b.startTime))
         setRows(day)
+        setReservations(reserved)
       })
       .catch((e) =>
         setError(e instanceof Error ? e.message : 'Failed to load'),
@@ -117,7 +123,7 @@ export default function PrintSchedulePage() {
           </tr>
         </thead>
         <tbody>
-          {rows.length === 0 && !loading && (
+          {rows.length === 0 && reservations.length === 0 && !loading && (
             <tr>
               <td colSpan={9} className="border border-gray-400 px-3 py-6 text-center text-slate-500">
                 {t('print.noSchedules')}
@@ -172,6 +178,39 @@ export default function PrintSchedulePage() {
               </tr>
             )
           })}
+          {reservations.map((r, idx) => (
+            <tr key={`res-${r.id}`} className="align-top">
+              <td className="border border-gray-400 px-2 py-1.5 text-center">
+                {rows.length + idx + 1}
+              </td>
+              <td className="border border-gray-400 px-2 py-1.5">
+                {t('cameramanReservations.standby')} ({t('schedules.cameraman')})
+              </td>
+              <td className="border border-gray-400 px-2 py-1.5">
+                {r.notes ?? '—'}
+              </td>
+              <td className="border border-gray-400 px-2 py-1.5 whitespace-nowrap">
+                {r.isWholeDay
+                  ? t('cameramanReservations.wholeDay')
+                  : ethiopianRange(r.startTime, r.endTime, timePeriodLabels)}
+              </td>
+              <td className="border border-gray-400 px-2 py-1.5">
+                {r.locationName ?? '—'}
+              </td>
+              <td className="border border-gray-400 px-2 py-1.5">—</td>
+              <td className="border border-gray-400 px-2 py-1.5">
+                {r.employeeName ?? `#${r.employeeId}`}
+              </td>
+              <td className="border border-gray-400 px-2 py-1.5">
+                {r.createdBy ?? '—'}
+              </td>
+              <td className="border border-gray-400 px-2 py-1.5">
+                {r.isAssigned
+                  ? t('cameramanReservations.assigned')
+                  : t('cameramanReservations.available')}
+              </td>
+            </tr>
+          ))}
         </tbody>
         </table>
       </div>

@@ -109,6 +109,12 @@ function RequireAuth({ children }: { children: ReactNode }) {
   return <>{children}</>
 }
 
+function RequireAdmin({ children }: { children: ReactNode }) {
+  const { isAdmin } = useAuth()
+  if (!isAdmin) return <Navigate to="/schedules" replace />
+  return <>{children}</>
+}
+
 function PanelLeftSvg({ arrow }: { arrow?: 'left' | 'right' }) {
   return (
     <svg
@@ -653,7 +659,9 @@ function Shell() {
               path="/print/schedule"
               element={
                 <RequireAuth>
-                  <PrintSchedulePage />
+                  <RequireAdmin>
+                    <PrintSchedulePage />
+                  </RequireAdmin>
                 </RequireAuth>
               }
             />

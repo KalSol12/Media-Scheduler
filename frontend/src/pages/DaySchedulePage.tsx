@@ -18,6 +18,7 @@ import Modal from '../components/Modal'
 import { TablePagination, TableSearch } from '../components/TableControls'
 import {
   ecLabel,
+  ecPathParam,
   ecWeekdayIndex,
   ethiopianRange,
   parseEcPathParam,
@@ -364,6 +365,15 @@ export default function DaySchedulePage() {
           )}
         </div>
         <div className="page-heading-actions">
+          {isAdmin && !showForm && (
+            <button
+              type="button"
+              onClick={() => navigate(`/print/schedule?date=${ecPathParam(day)}`)}
+              className="app-button app-button--secondary"
+            >
+              {t('calendar.printReport')}
+            </button>
+          )}
           {!showForm && !isClosed && !isViewOnly && (
             <>
               <button
