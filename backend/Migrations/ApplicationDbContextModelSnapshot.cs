@@ -214,6 +214,9 @@ namespace MediaScheduler.Api.Migrations
                     b.Property<string>("Notes")
                         .HasColumnType("text");
 
+                    b.Property<int?>("ScheduleEntryId")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("StartTime")
                         .HasColumnType("timestamp with time zone");
 
@@ -224,6 +227,8 @@ namespace MediaScheduler.Api.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("LocationId");
+
+                    b.HasIndex("ScheduleEntryId");
 
                     b.HasIndex("EcYear", "EcMonth", "EcDay");
 
@@ -725,9 +730,16 @@ namespace MediaScheduler.Api.Migrations
                         .HasForeignKey("LocationId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("MediaScheduler.Api.Models.DailyScheduleEntry", "ScheduleEntry")
+                        .WithMany()
+                        .HasForeignKey("ScheduleEntryId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("EmployeeRoleAssignment");
 
                     b.Navigation("Location");
+
+                    b.Navigation("ScheduleEntry");
                 });
 
             modelBuilder.Entity("MediaScheduler.Api.Models.DailyScheduleEntry", b =>

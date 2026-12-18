@@ -210,6 +210,14 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             .HasForeignKey(r => r.LocationId)
             .OnDelete(DeleteBehavior.SetNull);
 
+        // Optional program link, kept on the reservation so the actual schedule
+        // is never modified. Cleared when the program entry is deleted.
+        modelBuilder.Entity<CameramanReservation>()
+            .HasOne(r => r.ScheduleEntry)
+            .WithMany()
+            .HasForeignKey(r => r.ScheduleEntryId)
+            .OnDelete(DeleteBehavior.SetNull);
+
         modelBuilder.Entity<CameramanReservation>()
             .HasIndex(r => new { r.EcYear, r.EcMonth, r.EcDay });
 

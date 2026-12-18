@@ -54,11 +54,11 @@ public class CameramanReservationDto
 
     public string? CancelReason { get; set; }
 
-    // True when the reserved cameraman is currently assigned to at least one
-    // active (Pending/Approved) program on this day. Derived, never stored.
+    // True when the reservation has a program of its own planned (stored on the
+    // reservation). Independent of the actual schedule.
     public bool IsAssigned { get; set; }
 
-    // The active program the reservation is currently tied to, when assigned.
+    // The program recorded on the reservation itself, when one was chosen.
     public int? AssignedScheduleEntryId { get; set; }
 
     // Title of that program, shown instead of the raw entry id.
@@ -87,9 +87,9 @@ public class CreateCameramanReservationRequest
 
     public DateTime? EndTime { get; set; }
 
-    // Optional program (schedule entry) to assign the reserved cameraman(s) to.
-    // The assignment is direct: the standby window and whether the cameraman is
-    // already assigned at that time are deliberately not checked.
+    // Optional program (schedule entry) the reserved cameraman(s) plan to
+    // cover. Stored on the reservation itself — the actual schedule entry is
+    // never modified.
     public int? ScheduleEntryId { get; set; }
 
     // Optional location the reserved cameraman is stationed at. A booked
@@ -125,8 +125,8 @@ public class UpdateCameramanReservationRequest
 
     public DateTime? EndTime { get; set; }
 
-    // Optional program (schedule entry) to assign the reserved cameraman to.
-    // The assignment is direct and unchecked (see the create request).
+    // Optional program (schedule entry) recorded on the reservation itself (see
+    // the create request). The actual schedule entry is never modified.
     public int? ScheduleEntryId { get; set; }
 
     // Optional location the reserved cameraman is stationed at (see create).

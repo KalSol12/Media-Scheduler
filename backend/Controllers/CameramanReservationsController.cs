@@ -243,6 +243,7 @@ public class CameramanReservationsController : ControllerBase
                 EcMonth = request.EcMonth,
                 EcDay = request.EcDay,
                 LocationId = request.LocationId,
+                ScheduleEntryId = request.ScheduleEntryId,
                 StartTime = startUtc,
                 EndTime = endUtc,
                 Status = ReservationStatus.Active,
@@ -271,12 +272,10 @@ public class CameramanReservationsController : ControllerBase
                 $"EC {request.EcDay:D2}/{request.EcMonth:D2}/{request.EcYear}");
         await _context.SaveChangesAsync();
 
-        // Optional program assignment, recorded as-is: no time or assignment
-        // check is performed.
+        // The optional program is stored on the reservation itself — the actual
+        // schedule is never modified by reserving a cameraman.
         if (request.ScheduleEntryId != null)
         {
-            await _reservations.AssignToScheduleEntryAsync(
-                request.ScheduleEntryId.Value, roleAssignmentIds);
             foreach (var reservation in created)
                 LogAudit(reservation.Id, "AssignedToSchedule",
                     $"Assigned to program #{request.ScheduleEntryId.Value}");
@@ -366,6 +365,7 @@ public class CameramanReservationsController : ControllerBase
         reservation.EcMonth = request.EcMonth;
         reservation.EcDay = request.EcDay;
         reservation.LocationId = request.LocationId;
+        reservation.ScheduleEntryId = request.ScheduleEntryId;
         reservation.StartTime = startUtc;
         reservation.EndTime = endUtc;
         reservation.Notes = request.Notes;
@@ -386,11 +386,8 @@ public class CameramanReservationsController : ControllerBase
             $"EC {request.EcDay:D2}/{request.EcMonth:D2}/{request.EcYear}");
         await _context.SaveChangesAsync();
 
-        // Optional program assignment: the reservation's single program link is
-        // replaced (moved to the new target, or cleared when none is chosen).
-        await _reservations.SetReservationProgramAsync(
-            request.EmployeeRoleAssignmentId, request.ScheduleEntryId,
-            startUtc, endUtc);
+        // The optional program link lives on the reservation only; the actual
+        // schedule entry's personnel are never touched.
         LogAudit(id, "AssignedToSchedule",
             request.ScheduleEntryId != null
                 ? $"Assigned to program #{request.ScheduleEntryId.Value}"

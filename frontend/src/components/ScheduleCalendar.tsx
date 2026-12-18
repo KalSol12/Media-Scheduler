@@ -464,13 +464,13 @@ export default function ScheduleCalendar({
     }
   }, [rangeStart, rangeEnd])
 
-  // Reserved cameramen still free for the day — once assigned to a program they
-  // are dropped from the ተጠባባቂ list and appear as that program's cameraman.
+  // Reserved cameramen for the day. Storing a program on a reservation never
+  // adds the cameraman to the actual schedule, so they always stay in the
+  // ተጠባባቂ list.
   const dayReservations = useCallback(
     (ec: EcDate) =>
       reservations.filter(
         (r) =>
-          !r.isAssigned &&
           r.ecYear === ec.year &&
           r.ecMonth === ec.month &&
           r.ecDay === ec.day,

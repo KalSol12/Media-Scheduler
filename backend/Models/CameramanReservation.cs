@@ -37,6 +37,13 @@ public class CameramanReservation
 
     public Location? Location { get; set; }
 
+    // Optional program this reservation plans to cover, stored on the
+    // reservation itself so selecting a program never adds to or removes the
+    // cameraman from the actual schedule entry.
+    public int? ScheduleEntryId { get; set; }
+
+    public DailyScheduleEntry? ScheduleEntry { get; set; }
+
     // UTC interval covering the entire Ethiopian calendar day (local UTC+3
     // midnight to midnight). Stored so the reservation overlaps program
     // schedules using the same comparison used by conflict detection.
