@@ -837,7 +837,7 @@ export default function DaySchedulePage() {
                       </span>
                       <span className="schedule-program-name">
                         {t('cameramanReservations.standby')}
-                        {r.employeeName ? ` (${r.employeeName})` : ''}
+                        {` (${t('schedules.cameraman')})`}
                       </span>
                     </div>
                     {r.notes && (
