@@ -206,157 +206,162 @@ export default function AnnouncementsPage() {
             {t('announcements.subtitle', { count: rows.length })}
           </p>
         </div>
-        {!showForm && (
-          <div className="page-heading-actions">
-            <button
-              type="button"
-              className="app-button app-button--primary"
-              onClick={startCreate}
-            >
-              <span aria-hidden="true">+</span>
-              {t('announcements.addNew')}
-            </button>
-          </div>
-        )}
+        <div className="page-heading-actions">
+          <button
+            type="button"
+            className="app-button app-button--primary"
+            onClick={startCreate}
+          >
+            <span aria-hidden="true">+</span>
+            {t('announcements.addNew')}
+          </button>
+        </div>
       </div>
 
-      {error && (
+      {error && !showForm && (
         <div role="alert" className="app-alert app-alert--error">
           {error}
         </div>
       )}
 
       {showForm && (
-        <form className="announcement-form surface-card" onSubmit={handleSubmit}>
-          <div className="announcement-form-head">
-            <h2>
-              {editing
-                ? t('announcements.editTitle')
-                : t('announcements.createTitle')}
-            </h2>
-          </div>
+        <Modal
+          title={
+            editing
+              ? t('announcements.editTitle')
+              : t('announcements.createTitle')
+          }
+          closeLabel={t('common.close')}
+          size="form"
+          onClose={closeForm}
+        >
+          <form className="announcement-form" onSubmit={handleSubmit}>
+            {error && (
+              <div role="alert" className="app-alert app-alert--error">
+                {error}
+              </div>
+            )}
 
-          <label className="announcement-field announcement-field--full">
-            <span>{t('announcements.titleLabel')}</span>
-            <input
-              type="text"
-              required
-              maxLength={200}
-              value={form.title}
-              placeholder={t('announcements.titlePlaceholder')}
-              onChange={(e) => setForm({ ...form, title: e.target.value })}
-            />
-          </label>
+            <label className="announcement-field announcement-field--full">
+              <span>{t('announcements.titleLabel')}</span>
+              <input
+                type="text"
+                required
+                maxLength={200}
+                value={form.title}
+                placeholder={t('announcements.titlePlaceholder')}
+                onChange={(e) => setForm({ ...form, title: e.target.value })}
+              />
+            </label>
 
-          <label className="announcement-field announcement-field--full">
-            <span>{t('announcements.messageLabel')}</span>
-            <textarea
-              required
-              rows={3}
-              maxLength={1000}
-              value={form.message}
-              placeholder={t('announcements.messagePlaceholder')}
-              onChange={(e) => setForm({ ...form, message: e.target.value })}
-            />
-          </label>
+            <label className="announcement-field announcement-field--full">
+              <span>{t('announcements.messageLabel')}</span>
+              <textarea
+                required
+                rows={3}
+                maxLength={1000}
+                value={form.message}
+                placeholder={t('announcements.messagePlaceholder')}
+                onChange={(e) => setForm({ ...form, message: e.target.value })}
+              />
+            </label>
 
-          <div className="announcement-field announcement-field--full">
-            <span>{t('announcements.categoryLabel')}</span>
-            <div
-              className="announcement-segmented"
-              role="radiogroup"
-              aria-label={t('announcements.categoryLabel')}
-            >
-              {CATEGORY_OPTIONS.map((option) => {
-                const active = form.category === option.value
-                return (
-                  <button
-                    key={option.key}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    className={`announcement-segment announcement-segment--${option.key} ${active ? 'is-active' : ''}`}
-                    onClick={() => setForm({ ...form, category: option.value })}
-                  >
-                    <span className="announcement-segment-dot" aria-hidden="true" />
-                    {t(`announcements.category.${option.key}`)}
-                  </button>
-                )
-              })}
+            <div className="announcement-field announcement-field--full">
+              <span>{t('announcements.categoryLabel')}</span>
+              <div
+                className="announcement-segmented"
+                role="radiogroup"
+                aria-label={t('announcements.categoryLabel')}
+              >
+                {CATEGORY_OPTIONS.map((option) => {
+                  const active = form.category === option.value
+                  return (
+                    <button
+                      key={option.key}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      className={`announcement-segment announcement-segment--${option.key} ${active ? 'is-active' : ''}`}
+                      onClick={() => setForm({ ...form, category: option.value })}
+                    >
+                      <span className="announcement-segment-dot" aria-hidden="true" />
+                      {t(`announcements.category.${option.key}`)}
+                    </button>
+                  )
+                })}
+              </div>
             </div>
-          </div>
 
-          <label className="announcement-field">
-            <span>{t('announcements.startDateLabel')}</span>
-            <EcDateFilter
-              value={isoToEc(form.startDate)}
-              onChange={(ec) =>
-                setForm({ ...form, startDate: ecToIso(ec) })
-              }
-              placeholder={t('announcements.startDatePlaceholder')}
-              clearable={false}
-            />
-          </label>
+            <label className="announcement-field">
+              <span>{t('announcements.startDateLabel')}</span>
+              <EcDateFilter
+                value={isoToEc(form.startDate)}
+                onChange={(ec) => setForm({ ...form, startDate: ecToIso(ec) })}
+                placeholder={t('announcements.startDatePlaceholder')}
+                clearable={false}
+              />
+            </label>
 
-          <label className="announcement-field">
-            <span>{t('announcements.endDateLabel')}</span>
-            <EcDateFilter
-              value={isoToEc(form.endDate)}
-              onChange={(ec) => setForm({ ...form, endDate: ecToIso(ec, true) })}
-              placeholder={t('announcements.endDatePlaceholder')}
-              clearable={false}
-            />
-          </label>
+            <label className="announcement-field">
+              <span>{t('announcements.endDateLabel')}</span>
+              <EcDateFilter
+                value={isoToEc(form.endDate)}
+                onChange={(ec) => setForm({ ...form, endDate: ecToIso(ec, true) })}
+                placeholder={t('announcements.endDatePlaceholder')}
+                clearable={false}
+              />
+            </label>
 
-          <label className="announcement-field">
-            <span>{t('announcements.priorityLabel')}</span>
-            <select
-              value={form.priority}
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  priority: Number(e.target.value) as AnnouncementPriority,
-                })
-              }
-            >
-              {PRIORITY_OPTIONS.map((option) => (
-                <option key={option.key} value={option.value}>
-                  {t(`announcements.priority.${option.key}`)}
-                </option>
-              ))}
-            </select>
-          </label>
+            <label className="announcement-field">
+              <span>{t('announcements.priorityLabel')}</span>
+              <select
+                value={form.priority}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    priority: Number(e.target.value) as AnnouncementPriority,
+                  })
+                }
+              >
+                {PRIORITY_OPTIONS.map((option) => (
+                  <option key={option.key} value={option.value}>
+                    {t(`announcements.priority.${option.key}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
 
-          <label className="announcement-field announcement-field--inline">
-            <span>{t('announcements.activeLabel')}</span>
-            <input
-              type="checkbox"
-              checked={form.isActive}
-              onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
-            />
-          </label>
+            <label className="announcement-field announcement-field--inline">
+              <span>{t('announcements.activeLabel')}</span>
+              <input
+                type="checkbox"
+                checked={form.isActive}
+                onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
+              />
+            </label>
 
-          <div className="announcement-form-actions">
-            <button
-              type="submit"
-              className="app-button app-button--primary"
-              disabled={saving}
-            >
-              {saving
-                ? t('common.saving')
-                : editing
-                  ? t('common.update')
-                  : t('common.create')}
-            </button>
-            <button
-              type="button"
-              className="app-button app-button--secondary"
-              onClick={closeForm}
-            >
-              {t('common.cancel')}
-            </button>
-          </div>
-        </form>
+            <div className="announcement-form-actions">
+              <button
+                type="submit"
+                className="app-button app-button--primary"
+                disabled={saving}
+              >
+                {saving
+                  ? t('common.saving')
+                  : editing
+                    ? t('common.update')
+                    : t('common.create')}
+              </button>
+              <button
+                type="button"
+                className="app-button app-button--secondary"
+                onClick={closeForm}
+              >
+                {t('common.cancel')}
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
 
       {loading ? (

@@ -83,7 +83,7 @@
     "deleteConfirm": "ይህን ማስታወሻ ይሰርዙ? ወዲያውኑ ከባነሩ ይወገዳል።",
     "emptyTitle": "እስካሁን ማስታወሻ የለም",
     "emptyHint": "በመላው የሥራ ቦታ ባነር ለማሳየት ማስታወሻ ይፍጠሩ።",
-    "bannerDismiss": "ማስታወሻ ዝጋ",
+    "popupTitle": "ማስታወሻ",
     "category": {
       "general": "አጠቃላይ",
       "celebration": "በዓል",

@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getActiveAnnouncements } from '../api/client'
 import { AnnouncementCategory, type Announcement } from '../api/types'
-import { useAuth } from '../auth/AuthContext'
+import Modal from './Modal'
 
-const DISMISSAL_KEY = 'dismissed_announcements'
+const POPUP_KEY = 'announcement_popup_seen'
 
 type CategoryKey = 'general' | 'celebration' | 'urgent'
 
@@ -62,20 +62,14 @@ function CategoryIcon({ category }: { category: Announcement['category'] }) {
 
 export function AnnouncementBanner() {
   const { t } = useTranslation()
-  const { isAdmin } = useAuth()
   const [announcements, setAnnouncements] = useState<Announcement[]>([])
-  const [dismissed, setDismissed] = useState<Set<number>>(new Set())
+  // Id of the announcement already shown as a popup during this session.
+  const [popupSeen, setPopupSeen] = useState<number | null>(null)
 
   useEffect(() => {
-    // Load dismissed announcements from session storage
-    const saved = sessionStorage.getItem(DISMISSAL_KEY)
-    if (saved) {
-      try {
-        setDismissed(new Set(JSON.parse(saved)))
-      } catch {
-        // Ignore parse errors
-      }
-    }
+    // Remember which announcement already popped up in this session
+    const seen = sessionStorage.getItem(POPUP_KEY)
+    if (seen) setPopupSeen(Number(seen))
   }, [])
 
   const fetchAnnouncements = async () => {
@@ -94,61 +88,73 @@ export function AnnouncementBanner() {
     return () => clearInterval(interval)
   }, [])
 
-  // Only administrators may hide a banner; everyone else always sees it.
-  const handleDismiss = (id: number) => {
-    const newDismissed = new Set(dismissed)
-    newDismissed.add(id)
-    setDismissed(newDismissed)
-    sessionStorage.setItem(DISMISSAL_KEY, JSON.stringify([...newDismissed]))
+  // A celebration always takes the popup; otherwise fall back to the most
+  // recently created announcement.
+  const celebration = announcements.find(
+    (a) => a.category === AnnouncementCategory.Celebration,
+  )
+  const newest = announcements.reduce<Announcement | null>(
+    (latest, item) => (!latest || item.id > latest.id ? item : latest),
+    null,
+  )
+  const popup = celebration ?? newest
+
+  const showPopup = popup !== null && popupSeen !== popup.id
+
+  const closePopup = () => {
+    if (!popup) return
+    setPopupSeen(popup.id)
+    sessionStorage.setItem(POPUP_KEY, String(popup.id))
   }
 
-  const visibleAnnouncements = announcements.filter((a) => !dismissed.has(a.id))
-
-  if (visibleAnnouncements.length === 0) return null
+  if (announcements.length === 0) return null
 
   return (
-    <div className="announcement-banner-container">
-      {visibleAnnouncements.map((announcement) => {
-        const category = categoryKey(announcement.category)
-        return (
+    <>
+      <div className="announcement-banner-container">
+        {announcements.map((announcement) => {
+          const category = categoryKey(announcement.category)
+          return (
+            <div
+              key={announcement.id}
+              className={`announcement-banner announcement-banner--${category}`}
+            >
+              <span className="announcement-banner-icon" aria-hidden="true">
+                <CategoryIcon category={announcement.category} />
+              </span>
+              <div className="announcement-banner-content">
+                <strong className="announcement-banner-title">
+                  {announcement.title}
+                </strong>
+                <span className="announcement-banner-message">
+                  {announcement.message}
+                </span>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+
+      {showPopup && popup && (
+        <Modal
+          title={t('announcements.popupTitle')}
+          closeLabel={t('common.close')}
+          size="details"
+          onClose={closePopup}
+        >
           <div
-            key={announcement.id}
-            className={`announcement-banner announcement-banner--${category}`}
+            className={`announcement-banner announcement-banner--${categoryKey(popup.category)}`}
           >
             <span className="announcement-banner-icon" aria-hidden="true">
-              <CategoryIcon category={announcement.category} />
+              <CategoryIcon category={popup.category} />
             </span>
             <div className="announcement-banner-content">
-              <strong className="announcement-banner-title">
-                {announcement.title}
-              </strong>
-              <span className="announcement-banner-message">
-                {announcement.message}
-              </span>
+              <strong className="announcement-banner-title">{popup.title}</strong>
+              <span className="announcement-banner-message">{popup.message}</span>
             </div>
-            {isAdmin && (
-              <button
-                type="button"
-                onClick={() => handleDismiss(announcement.id)}
-                className="announcement-banner-dismiss"
-                aria-label={t('announcements.bannerDismiss')}
-                title={t('announcements.bannerDismiss')}
-              >
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                >
-                  <path d="M18 6L6 18M6 6l12 12" />
-                </svg>
-              </button>
-            )}
           </div>
-        )
-      })}
-    </div>
+        </Modal>
+      )}
+    </>
   )
 }

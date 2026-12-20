@@ -83,7 +83,7 @@
     "deleteConfirm": "Delete this announcement? It disappears from the banner immediately.",
     "emptyTitle": "No announcements yet",
     "emptyHint": "Create an announcement to show a banner across the workspace.",
-    "bannerDismiss": "Dismiss announcement",
+    "popupTitle": "Announcement",
     "category": {
       "general": "General",
       "celebration": "Celebration",

@@ -8423,7 +8423,7 @@ input[type='checkbox']:disabled { opacity: .5; cursor: not-allowed; }
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  padding: 12px 14px;
+  padding: 14px 16px;
   overflow: hidden;
   border: 1px solid transparent;
   border-left-width: 4px;
@@ -8455,14 +8455,14 @@ input[type='checkbox']:disabled { opacity: .5; cursor: not-allowed; }
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
 }
 
 .announcement-banner-icon svg {
-  width: 19px;
-  height: 19px;
+  width: 21px;
+  height: 21px;
 }
 
 .announcement-banner--general .announcement-banner-icon {
@@ -8530,8 +8530,7 @@ input[type='checkbox']:disabled { opacity: .5; cursor: not-allowed; }
 }
 
 .announcement-banner--celebration .announcement-banner-icon,
-.announcement-banner--celebration .announcement-banner-content,
-.announcement-banner--celebration .announcement-banner-dismiss {
+.announcement-banner--celebration .announcement-banner-content {
   position: relative;
   z-index: 1;
 }
@@ -8541,10 +8540,7 @@ input[type='checkbox']:disabled { opacity: .5; cursor: not-allowed; }
 }
 
 .announcement-banner--celebration .announcement-banner-title {
-  font-size: clamp(1.2rem, 1.05rem + 0.7vw, 1.6rem);
   font-weight: 800;
-  line-height: 1.22;
-  letter-spacing: -0.01em;
   background: linear-gradient(
     95deg,
     #a0610d 0%,
@@ -8561,7 +8557,6 @@ input[type='checkbox']:disabled { opacity: .5; cursor: not-allowed; }
 }
 
 .announcement-banner--celebration .announcement-banner-message {
-  font-size: calc(var(--app-font-md) + 1px);
   color: #6b5223;
 }
 
@@ -8619,9 +8614,10 @@ input[type='checkbox']:disabled { opacity: .5; cursor: not-allowed; }
 }
 
 .announcement-banner-title {
-  font-size: var(--app-font-md);
+  font-size: clamp(1.12rem, 1rem + 0.6vw, 1.5rem);
   font-weight: 700;
-  line-height: 1.35;
+  line-height: 1.25;
+  letter-spacing: -0.008em;
   color: var(--app-ink);
   overflow-wrap: anywhere;
 }
@@ -8634,51 +8630,16 @@ input[type='checkbox']:disabled { opacity: .5; cursor: not-allowed; }
   white-space: pre-line;
 }
 
-.announcement-banner-dismiss {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  background: transparent;
-  border: none;
-  border-radius: 4px;
-  color: var(--app-muted);
-  cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
-}
-
-.announcement-banner-dismiss:hover {
-  background: rgba(0, 0, 0, 0.05);
-  color: var(--app-ink);
-}
-
-.announcement-banner-dismiss:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px rgb(88 89 214 / .18);
-}
-
 /* ===== Announcements Page ===== */
 .announcement-form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px 22px;
-  padding: 22px 26px 0;
-  border-color: #e1e6f0;
-  box-shadow: 0 14px 38px rgb(25 39 71 / 0.07);
+  padding: 0;
 }
 
-.announcement-form-head {
+.announcement-form > .app-alert {
   grid-column: 1 / -1;
-}
-
-.announcement-form-head h2 {
-  margin: 0;
-  color: var(--app-ink);
-  font-size: 17px;
-  font-weight: 720;
 }
 
 .announcement-field {
@@ -8824,11 +8785,10 @@ input[type='checkbox']:disabled { opacity: .5; cursor: not-allowed; }
   justify-content: flex-end;
   gap: 10px;
   grid-column: 1 / -1;
-  margin: 4px -26px 0;
-  padding: 16px 26px;
+  margin: 20px -24px -24px;
+  padding: 18px 24px;
   background: #fafbfe;
   border-top: 1px solid #e9edf4;
-  border-radius: 0 0 var(--app-radius-lg) var(--app-radius-lg);
 }
 
 .announcement-empty {
@@ -9044,12 +9004,6 @@ input[type='checkbox']:disabled { opacity: .5; cursor: not-allowed; }
 @media (max-width: 640px) {
   .announcement-form {
     grid-template-columns: minmax(0, 1fr);
-    padding: 20px 18px 0;
-  }
-
-  .announcement-form-actions {
-    margin: 4px -18px 0;
-    padding: 14px 18px;
   }
 }
 
