@@ -49,6 +49,9 @@ const del = <T>(path: string, data?: object) =>
 
 import type {
   Approval,
+  Announcement,
+  AnnouncementCreate,
+  AnnouncementUpdate,
   CameramanReservation,
   Employee,
   EmployeeRoleAssignment,
@@ -337,4 +340,14 @@ export const getAuditLogs = (entityType?: string, entityId?: number) => {
 export const getApprovals = () => get<Approval[]>('/approvals')
 export const createApproval = (data: object) =>
   post<Approval>('/approvals', data)
+
+// Announcements
+export const getActiveAnnouncements = () => get<Announcement[]>('/announcements')
+export const getAllAnnouncements = () => get<Announcement[]>('/announcements/all')
+export const getAnnouncement = (id: number) => get<Announcement>(`/announcements/${id}`)
+export const createAnnouncement = (data: AnnouncementCreate) =>
+  post<Announcement>('/announcements', data)
+export const updateAnnouncement = (id: number, data: AnnouncementUpdate) =>
+  put<void>(`/announcements/${id}`, data)
+export const deleteAnnouncement = (id: number) => del<void>(`/announcements/${id}`)
 export const deleteApproval = (id: number) => del<void>(`/approvals/${id}`)

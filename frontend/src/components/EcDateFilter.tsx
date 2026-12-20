@@ -13,9 +13,15 @@ import {
 export default function EcDateFilter({
   value,
   onChange,
+  placeholder,
+  clearable = true,
 }: {
   value: EcDate | null
   onChange: (d: EcDate | null) => void
+  /** Trigger label shown when no date is selected. Defaults to the filter copy. */
+  placeholder?: string
+  /** Show the "All dates" (clear) action in the footer. Defaults to true. */
+  clearable?: boolean
 }) {
   const { t } = useTranslation()
   const monthNames = t('calendar.months', { returnObjects: true }) as string[]
@@ -131,7 +137,9 @@ export default function EcDateFilter({
           <path d="M8 2v4M16 2v4M3 10h18" />
         </svg>
         <span className="ec-date-dropdown-label">
-          {value ? ecLabel(value, monthNames) : t('schedules.filterByDate')}
+          {value
+            ? ecLabel(value, monthNames)
+            : placeholder ?? t('schedules.filterByDate')}
         </span>
         <svg
           width="14"
@@ -307,7 +315,7 @@ export default function EcDateFilter({
           )}
 
           <div className="ec-date-dropdown-footer">
-            {value && (
+            {clearable && value && (
               <button
                 type="button"
                 className="mini-cal-footer-btn"

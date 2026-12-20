@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AuthProvider, useAuth } from './auth/AuthContext'
 import LanguageSwitcher from './components/LanguageSwitcher'
+import { AnnouncementBanner } from './components/AnnouncementBanner'
 import ApprovalsPage from './pages/ApprovalsPage'
 import AuditPage from './pages/AuditPage'
 import CalendarPage from './pages/CalendarPage'
@@ -13,6 +14,7 @@ import PrintSchedulePage from './pages/PrintSchedulePage'
 import ProgramsPage from './pages/ProgramsPage'
 import SchedulesPage from './pages/SchedulesPage'
 import UsersPage from './pages/UsersPage'
+import AnnouncementsPage from './pages/AnnouncementsPage'
 import { PersonnelRole } from './api/types'
 
 type NavIconName =
@@ -23,6 +25,7 @@ type NavIconName =
   | 'locations'
   | 'users'
   | 'audit'
+  | 'announcements'
 
 type NavigationItem = { to: string; label: string; icon: NavIconName }
 
@@ -88,6 +91,14 @@ function NavIcon({ name }: { name: NavIconName }) {
         <svg {...props}>
           <rect x="5" y="3" width="14" height="18" rx="2.5" />
           <path d="M9 8h6M9 12h6M9 16h4" />
+        </svg>
+      )
+    case 'announcements':
+      return (
+        <svg {...props}>
+          <path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z" />
+          <path d="M12 16v-4" />
+          <path d="M12 8h.01" />
         </svg>
       )
     default:
@@ -291,6 +302,7 @@ function Shell() {
       { to: '/programs', label: t('nav.programs'), icon: 'programs' },
       { to: '/locations', label: t('nav.locations'), icon: 'locations' },
       { to: '/users', label: t('nav.users'), icon: 'users' },
+      { to: '/announcements', label: t('nav.announcements'), icon: 'announcements' },
       { to: '/audit', label: t('nav.audit'), icon: 'audit' },
     ]
     : []
@@ -589,6 +601,8 @@ function Shell() {
           </div>
         </header>
 
+        <AnnouncementBanner />
+
         <main className="app-main">
           <Routes>
             <Route
@@ -633,6 +647,14 @@ function Shell() {
                 <RequireAuth>
                   <UsersPage />
                 </RequireAuth>
+              }
+            />
+            <Route
+              path="/announcements"
+              element={
+                <RequireAdmin>
+                  <AnnouncementsPage />
+                </RequireAdmin>
               }
             />
             <Route

@@ -41,6 +41,8 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<CameramanReservation> CameramanReservations
         => Set<CameramanReservation>();
 
+    public DbSet<Announcement> Announcements => Set<Announcement>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -232,6 +234,32 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             })
             .IsUnique()
             .HasFilter("\"Status\" = 'Active'");
+
+        // ANNOUNCEMENT CONFIGURATION
+        modelBuilder.Entity<Announcement>()
+            .Property(a => a.Title)
+            .HasMaxLength(200)
+            .IsRequired();
+
+        modelBuilder.Entity<Announcement>()
+            .Property(a => a.Message)
+            .HasMaxLength(1000)
+            .IsRequired();
+
+        modelBuilder.Entity<Announcement>()
+            .Property(a => a.Priority)
+            .HasConversion<string>();
+
+        modelBuilder.Entity<Announcement>()
+            .Property(a => a.Category)
+            .HasConversion<string>();
+
+        modelBuilder.Entity<Announcement>()
+            .Property(a => a.CreatedBy)
+            .HasMaxLength(150);
+
+        modelBuilder.Entity<Announcement>()
+            .HasIndex(a => new { a.StartDate, a.EndDate });
 
         // AUDIT LOG CONFIGURATION
         modelBuilder.Entity<AuditLog>()

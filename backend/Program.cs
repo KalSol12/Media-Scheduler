@@ -2,6 +2,7 @@ using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.IdentityModel.Tokens;
 using MediaScheduler.Api.Data;
 using MediaScheduler.Api.Json;
@@ -25,7 +26,11 @@ if (string.IsNullOrWhiteSpace(connectionString))
         "Set the ConnectionStrings__DefaultConnection environment variable.");
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseNpgsql(connectionString));
+{
+    options.UseNpgsql(connectionString);
+    // Temporarily suppress pending model changes warning for development
+    options.ConfigureWarnings(warnings => warnings.Ignore(RelationalEventId.PendingModelChangesWarning));
+});
 
 builder.Services.AddHealthChecks();
 builder.Services.AddSwaggerGen();

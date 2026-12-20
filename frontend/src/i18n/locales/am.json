@@ -10,6 +10,7 @@
     "employees": "ሰራተኞች",
     "users": "ተጠቃሚዎች",
     "roleAssignments": "የሚና ምደባዎች",
+    "announcements": "ማስታወሻዎች",
     "audit": "ኦዲት"
   },
   "common": {
@@ -60,6 +61,45 @@
     "programType": "የፕሮግራም አይነት",
     "locationName": "የቦታ ስም",
     "active": "ንቁ"
+  },
+  "announcements": {
+    "subtitle": "{{count}} ማስታወሻዎች በዚህ የሥራ ቦታ።",
+    "addNew": "አዲስ ማስታወሻ",
+    "createTitle": "አዲስ ማስታወሻ",
+    "editTitle": "ማስታወሻ አርትዕ",
+    "titleLabel": "ርዕስ",
+    "titlePlaceholder": "የማስታወሻ ርዕስ",
+    "messageLabel": "መልእክት",
+    "messagePlaceholder": "የማስታወሻ መልእክት ይጻፉ…",
+    "categoryLabel": "ምድብ",
+    "priorityLabel": "ቅድሚያ",
+    "startDateLabel": "መጀመሪያ ቀን",
+    "endDateLabel": "ማብቂያ ቀን",
+    "startDatePlaceholder": "የመጀመሪያ ቀን ይምረጡ",
+    "endDatePlaceholder": "የማብቂያ ቀን ይምረጡ",
+    "activeLabel": "ንቁ",
+    "datesRequired": "እባክዎ የመጀመሪያ እና የማብቂያ ቀን ይምረጡ።",
+    "invalidRange": "የማብቂያ ቀን ከመጀመሪያ ቀን በኋላ መሆን አለበት።",
+    "deleteConfirm": "ይህን ማስታወሻ ይሰርዙ? ወዲያውኑ ከባነሩ ይወገዳል።",
+    "emptyTitle": "እስካሁን ማስታወሻ የለም",
+    "emptyHint": "በመላው የሥራ ቦታ ባነር ለማሳየት ማስታወሻ ይፍጠሩ።",
+    "bannerDismiss": "ማስታወሻ ዝጋ",
+    "category": {
+      "general": "አጠቃላይ",
+      "celebration": "በዓል",
+      "urgent": "አስቸኳይ"
+    },
+    "priority": {
+      "low": "ዝቅተኛ",
+      "medium": "መካከለኛ",
+      "high": "ከፍተኛ"
+    },
+    "status": {
+      "active": "ንቁ",
+      "scheduled": "የተያዘ",
+      "expired": "ያለቀ",
+      "inactive": "ቦዝኗል"
+    }
   },
   "table": {
     "pagination": "የሰንጠረዥ ገጽ ማሰሻ",

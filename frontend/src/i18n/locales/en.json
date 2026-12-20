@@ -10,6 +10,7 @@
     "employees": "Employees",
     "users": "Users",
     "roleAssignments": "Role Assignments",
+    "announcements": "Announcements",
     "audit": "Audit"
   },
   "common": {
@@ -60,6 +61,45 @@
     "programType": "Program Type",
     "locationName": "Location Name",
     "active": "Active"
+  },
+  "announcements": {
+    "subtitle": "{{count}} announcements in this workspace.",
+    "addNew": "New announcement",
+    "createTitle": "New announcement",
+    "editTitle": "Edit announcement",
+    "titleLabel": "Title",
+    "titlePlaceholder": "Announcement title",
+    "messageLabel": "Message",
+    "messagePlaceholder": "Write the announcement message…",
+    "categoryLabel": "Category",
+    "priorityLabel": "Priority",
+    "startDateLabel": "Start date",
+    "endDateLabel": "End date",
+    "startDatePlaceholder": "Choose start date",
+    "endDatePlaceholder": "Choose end date",
+    "activeLabel": "Active",
+    "datesRequired": "Please choose both a start date and an end date.",
+    "invalidRange": "The end date must be after the start date.",
+    "deleteConfirm": "Delete this announcement? It disappears from the banner immediately.",
+    "emptyTitle": "No announcements yet",
+    "emptyHint": "Create an announcement to show a banner across the workspace.",
+    "bannerDismiss": "Dismiss announcement",
+    "category": {
+      "general": "General",
+      "celebration": "Celebration",
+      "urgent": "Urgent"
+    },
+    "priority": {
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High"
+    },
+    "status": {
+      "active": "Active",
+      "scheduled": "Scheduled",
+      "expired": "Expired",
+      "inactive": "Inactive"
+    }
   },
   "table": {
     "pagination": "Table pagination",

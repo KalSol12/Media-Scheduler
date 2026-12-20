@@ -157,7 +157,56 @@ export interface DailyScheduleEntryDto {
     scheduleId: number
     employeeRoleAssignmentId: number
     employeeId: number
-    role: PersonnelRole | null
-    employeeName: string | null
+    role: PersonnelRole
+    employeeName: string
   }[]
+}
+
+export const AnnouncementPriority = {
+  Low: 0,
+  Medium: 1,
+  High: 2,
+} as const
+export type AnnouncementPriority =
+  (typeof AnnouncementPriority)[keyof typeof AnnouncementPriority]
+
+export const AnnouncementCategory = {
+  General: 0,
+  Celebration: 1,
+  Urgent: 2,
+} as const
+export type AnnouncementCategory =
+  (typeof AnnouncementCategory)[keyof typeof AnnouncementCategory]
+
+export interface Announcement {
+  id: number
+  title: string
+  message: string
+  startDate: string
+  endDate: string
+  isActive: boolean
+  priority: AnnouncementPriority
+  category: AnnouncementCategory
+  createdBy: string | null
+  createdAt: string
+  createdByUserId: string | null
+}
+
+export interface AnnouncementCreate {
+  title: string
+  message: string
+  startDate: string
+  endDate: string
+  priority: AnnouncementPriority
+  category: AnnouncementCategory
+}
+
+export interface AnnouncementUpdate {
+  title: string
+  message: string
+  startDate: string
+  endDate: string
+  priority: AnnouncementPriority
+  category: AnnouncementCategory
+  isActive: boolean
 }

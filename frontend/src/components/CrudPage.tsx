@@ -15,7 +15,13 @@ import DeleteConfirmationCard from './DeleteConfirmationCard'
 export interface FieldConfig {
   key: string
   label: string
-  type: 'text' | 'number' | 'checkbox' | 'select' | 'multiselect' | 'radio'
+  type:
+    | 'text'
+    | 'number'
+    | 'checkbox'
+    | 'select'
+    | 'multiselect'
+    | 'radio'
   required?: boolean
   placeholder?: string
   options?: { value: string | number; label: string }[]
