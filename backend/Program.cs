@@ -19,16 +19,17 @@ builder.Services.AddControllers()
         opts.JsonSerializerOptions.Converters.Add(new UtcDateTimeJsonConverter());
     });
 
-// Try to get connection string from DATABASE_URL (Render format) first
-var databaseUrl = Environment.GetEnvironmentVariable("DATABASE_URL");
-string connectionString;
+// Try to get connection string from environment variables (Render sets this)
+var connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
 
-if (!string.IsNullOrWhiteSpace(databaseUrl))
+// Fallback to DATABASE_URL if the above is not set
+if (string.IsNullOrWhiteSpace(connectionString))
 {
-    // Use DATABASE_URL directly - Npgsql supports postgresql:// format
-    connectionString = databaseUrl;
+    connectionString = Environment.GetEnvironmentVariable("DATABASE_URL");
 }
-else
+
+// Final fallback to appsettings.json for local development
+if (string.IsNullOrWhiteSpace(connectionString))
 {
     connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 }
