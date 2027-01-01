@@ -39,6 +39,8 @@ if (string.IsNullOrWhiteSpace(connectionString))
         "ConnectionStrings:DefaultConnection is not configured. " +
         "Set the ConnectionStrings__DefaultConnection environment variable or DATABASE_URL.");
 
+connectionString = NormalizePostgresConnectionString(connectionString);
+
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
 {
     options.UseNpgsql(connectionString);
@@ -110,7 +112,10 @@ var app = builder.Build();
 // Render (and similar PaaS) inject a PORT env var — bind to it explicitly.
 var port = Environment.GetEnvironmentVariable("PORT");
 if (!string.IsNullOrEmpty(port))
+{
+    app.Urls.Clear();
     app.Urls.Add($"http://0.0.0.0:{port}");
+}
 
 // Seed roles and a default admin user; apply pending EF migrations so a
 // fresh database is schema-complete on first boot.
@@ -148,7 +153,8 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseCors();
-app.UseHttpsRedirection();
+if (string.IsNullOrEmpty(port))
+    app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
@@ -165,4 +171,24 @@ static bool IsPrivateLanHost(Uri uri)
     return b[0] == 10 ||
         (b[0] == 172 && b[1] >= 16 && b[1] <= 31) ||
         (b[0] == 192 && b[1] == 168);
+}
+
+static string NormalizePostgresConnectionString(string raw)
+{
+    if (!raw.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase) &&
+        !raw.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase))
+        return raw;
+
+    var uri = new Uri(raw);
+    var userInfo = uri.UserInfo.Split(':', 2);
+    var builder = new Npgsql.NpgsqlConnectionStringBuilder
+    {
+        Host = uri.Host,
+        Port = uri.Port > 0 ? uri.Port : 5432,
+        Database = uri.AbsolutePath.TrimStart('/'),
+        Username = Uri.UnescapeDataString(userInfo[0]),
+        Password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : string.Empty,
+        SslMode = Npgsql.SslMode.Prefer
+    };
+    return builder.ConnectionString;
 }
