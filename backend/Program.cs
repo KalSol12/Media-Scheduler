@@ -19,17 +19,43 @@ builder.Services.AddControllers()
         opts.JsonSerializerOptions.Converters.Add(new UtcDateTimeJsonConverter());
     });
 
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+// Try to get connection string from DATABASE_URL (Render format) first
+var databaseUrl = Environment.GetEnvironmentVariable("DATABASE_URL");
+string connectionString;
+
+if (!string.IsNullOrWhiteSpace(databaseUrl))
+{
+    // Convert DATABASE_URL format to Npgsql-compatible format
+    // postgresql://user:password@host:port/database
+    // to Host=host;Port=port;Database=database;Username=user;Password=password
+    try
+    {
+        var uri = new Uri(databaseUrl);
+        var userInfo = uri.UserInfo.Split(':');
+        var user = userInfo.Length > 0 ? userInfo[0] : "";
+        var password = userInfo.Length > 1 ? userInfo[1] : "";
+        
+        connectionString = $"Host={uri.Host};Port={uri.Port};Database={uri.AbsolutePath.TrimStart('/')};Username={user};Password={password}";
+    }
+    catch
+    {
+        // If DATABASE_URL is invalid, fall back to appsettings
+        connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+    }
+}
+else
+{
+    connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+}
+
 if (string.IsNullOrWhiteSpace(connectionString))
     throw new InvalidOperationException(
         "ConnectionStrings:DefaultConnection is not configured. " +
-        "Set the ConnectionStrings__DefaultConnection environment variable.");
+        "Set the ConnectionStrings__DefaultConnection environment variable or DATABASE_URL.");
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
 {
     options.UseNpgsql(connectionString);
-    // Temporarily suppress pending model changes warning for development
-    options.ConfigureWarnings(warnings => warnings.Ignore(RelationalEventId.PendingModelChangesWarning));
 });
 
 builder.Services.AddHealthChecks();
