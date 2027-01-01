@@ -2,7 +2,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://media-scheduler-1.onrender.com/api/:path*"
+      "destination": "https://media-scheduler-2.onrender.com/api/:path*"
     },
     {
       "source": "/(.*)",
