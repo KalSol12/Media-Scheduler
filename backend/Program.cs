@@ -25,23 +25,8 @@ string connectionString;
 
 if (!string.IsNullOrWhiteSpace(databaseUrl))
 {
-    // Convert DATABASE_URL format to Npgsql-compatible format
-    // postgresql://user:password@host:port/database
-    // to Host=host;Port=port;Database=database;Username=user;Password=password
-    try
-    {
-        var uri = new Uri(databaseUrl);
-        var userInfo = uri.UserInfo.Split(':');
-        var user = userInfo.Length > 0 ? userInfo[0] : "";
-        var password = userInfo.Length > 1 ? userInfo[1] : "";
-        
-        connectionString = $"Host={uri.Host};Port={uri.Port};Database={uri.AbsolutePath.TrimStart('/')};Username={user};Password={password}";
-    }
-    catch
-    {
-        // If DATABASE_URL is invalid, fall back to appsettings
-        connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
-    }
+    // Use DATABASE_URL directly - Npgsql supports postgresql:// format
+    connectionString = databaseUrl;
 }
 else
 {
